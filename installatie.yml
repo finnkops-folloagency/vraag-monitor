@@ -1,0 +1,4 @@
+# Eenmalig ingevuld door de beheerder met de uitvoer van setup/installeer.sh.
+# Geen geheimen: GitHub logt zonder opgeslagen sleutel in bij Google (Workload Identity Federation).
+service_account_email: "seo-wachter@follo-planner.iam.gserviceaccount.com"
+workload_identity_provider: ""
