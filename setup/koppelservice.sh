@@ -29,6 +29,9 @@ gcloud iam service-accounts add-iam-policy-binding "$SA" --member="serviceAccoun
 # De bouwstraat van Cloud Run bouwt met het standaard compute-account: dat moet de broncode kunnen lezen.
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:${NUM}-compute@developer.gserviceaccount.com" \
   --role=roles/run.builder --condition=None >/dev/null
+# GitHub (als het service account) mag bouwen met dat compute-account, voor automatisch uitrollen.
+gcloud iam service-accounts add-iam-policy-binding "${NUM}-compute@developer.gserviceaccount.com" \
+  --member="serviceAccount:${SA}" --role=roles/iam.serviceAccountUser >/dev/null
 echo "   even wachten tot de rechten overal gelden…"; sleep 45
 
 echo "3/4 Koppelservice bouwen en starten (duurt een paar minuten)…"
