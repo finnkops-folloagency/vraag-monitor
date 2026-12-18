@@ -26,8 +26,10 @@ for ROL in secretmanager.admin run.admin cloudbuild.builds.editor artifactregist
 done
 gcloud iam service-accounts add-iam-policy-binding "$SA" --member="serviceAccount:${SA}" \
   --role=roles/iam.serviceAccountUser >/dev/null
+# De bouwstraat van Cloud Run bouwt met het standaard compute-account: dat moet de broncode kunnen lezen.
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:${NUM}-compute@developer.gserviceaccount.com" \
-  --role=roles/run.builder --condition=None >/dev/null 2>&1 || true
+  --role=roles/run.builder --condition=None >/dev/null
+echo "   even wachten tot de rechten overal gelden…"; sleep 45
 
 echo "3/4 Koppelservice bouwen en starten (duurt een paar minuten)…"
 gcloud run deploy "$DIENST" --source koppeling --region "$REGIO" --service-account "$SA" \
