@@ -116,10 +116,6 @@ def opmaak_verzoeken(sid: int, kop: list[str]) -> list[dict]:
             "fields": "note,userEnteredFormat(backgroundColor,wrapStrategy,verticalAlignment,textFormat)"}})
         req.append({"updateDimensionProperties": {"range": {"sheetId": sid, "dimension": "COLUMNS", "startIndex": i,
                     "endIndex": i + 1}, "properties": {"pixelSize": k.breedte}, "fields": "pixelSize"}})
-        if k.formaat:
-            soort = "DATE" if "yyyy" in k.formaat else "NUMBER"
-            req.append({"repeatCell": {"range": _bereik(sid, 1, None, i, i + 1), "cell": {"userEnteredFormat": {
-                "numberFormat": {"type": soort, "pattern": k.formaat}}}, "fields": "userEnteredFormat.numberFormat"}})
     idx = {n: i for i, n in enumerate(kop)}
 
     def lijst(naam: str, waarden: list[str]) -> None:
@@ -149,6 +145,20 @@ def opmaak_verzoeken(sid: int, kop: list[str]) -> list[dict]:
                     "format": {"backgroundColor": _rgb(bg), "textFormat": {"foregroundColor": _rgb(fg)}}}}}})
     req.append({"setBasicFilter": {"filter": {"range": _bereik(sid, 0, None, 0, len(kop))}}})
     return req
+
+
+def getal_verzoeken(sid: int, kop: list[str], rijen: int) -> list[dict]:
+    """Getalnotatie per kolom over alle rijen. Wordt na elke run opnieuw gezet: zo klopt het
+    ook voor rijen die later zijn toegevoegd en voor tabbladen van een oudere versie."""
+    per_naam = {k.naam: k for k in KOLOMMEN}
+    out = []
+    for i, naam in enumerate(kop):
+        k = per_naam.get(naam)
+        if k and k.formaat:
+            soort = "DATE" if "yyyy" in k.formaat else "NUMBER"
+            out.append({"repeatCell": {"range": _bereik(sid, 1, rijen + 1, i, i + 1), "cell": {"userEnteredFormat": {
+                "numberFormat": {"type": soort, "pattern": k.formaat}}}, "fields": "userEnteredFormat.numberFormat"}})
+    return out
 
 
 @dataclass
@@ -213,6 +223,19 @@ class Tabel:
         self.ws.g.sheets_put(self.ws.id, f"'{self.tab}'!A{start}:{kolom(len(self.kop))}{start + len(nieuwe) - 1}", rijen)
         for i, n in enumerate(nieuwe):
             self.rijen.append(Rij(start + i, {h: str(n.get(h, "")) for h in self.kop}))
+
+    def zet_getalnotatie(self) -> None:
+        if self.tab in self.ws.tabs and self.rijen:
+            laatste = max(r.nummer for r in self.rijen)
+            sid = self.ws.tabs[self.tab]["sheetId"]
+            req = getal_verzoeken(sid, self.kop, laatste)
+            # het filter moet alle rijen omvatten; bestaande filterkeuzes blijven staan
+            f = self.ws.filters.get(self.tab) or {}
+            if f.get("range", {}).get("endRowIndex", 0) and f["range"]["endRowIndex"] < laatste:
+                nieuw = {k: v for k, v in f.items() if k in ("filterSpecs", "sortSpecs", "criteria")}
+                nieuw["range"] = _bereik(sid, 0, None, 0, len(self.kop))
+                req.append({"setBasicFilter": {"filter": nieuw}})
+            self.ws.g.sheets_batch_update(self.ws.id, req)
 
     def schrijf_cellen(self, cellen: list[tuple[int, str, object]]) -> None:
         """(rij, kolomnaam, waarde)"""

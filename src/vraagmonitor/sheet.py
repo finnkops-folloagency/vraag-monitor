@@ -27,6 +27,7 @@ class Werksheet:
     def _laad_meta(self) -> None:
         meta = self.g.sheets_meta(self.id)
         self.tabs = {s["properties"]["title"]: s["properties"] for s in meta.get("sheets", [])}
+        self.filters = {s["properties"]["title"]: s.get("basicFilter") for s in meta.get("sheets", [])}
 
     def heeft(self, tab: str) -> bool:
         return tab in self.tabs

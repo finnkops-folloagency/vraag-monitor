@@ -86,7 +86,7 @@ class GoogleClient:
 
     # Sheets
     def sheets_meta(self, sheet_id: str) -> dict:
-        return self._call("GET", f"{SHEETS}/{sheet_id}?fields=properties(title,locale),sheets.properties")
+        return self._call("GET", f"{SHEETS}/{sheet_id}?fields=properties(title,locale),sheets(properties,basicFilter)")
 
     def metadata(self, sheet_id: str, sleutel: str) -> list[dict]:
         body = {"dataFilters": [{"developerMetadataLookup": {"metadataKey": sleutel}}]}

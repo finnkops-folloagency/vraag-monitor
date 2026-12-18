@@ -315,6 +315,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
         uitvoer[r.nummer] = o
 
     tabel.schrijf_uitvoer(uitvoer)
+    tabel.zet_getalnotatie()
     status.api_calls = rapporten.api_calls
     if len(actiecache) >= MAX_ACTIEVENSTERS:
         status.melding = "Niet alle acties gemeten; de rest volgt bij de volgende run"
