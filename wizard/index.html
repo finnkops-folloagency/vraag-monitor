@@ -100,7 +100,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
 <section id="v-new">
   <div class="card step" id="s1"><div class="num">1</div><div>
     <h2>Website</h2><p class="sub">Kies uit de Search Console-properties waar jij toegang toe hebt.</p>
-    <select id="gsc" aria-label="Search Console-property"><option value="">Laden…</option></select>
+    <input id="zoek" type="search" autocomplete="off" placeholder="Zoek op domein of submap, bijv. ikea.com/nl" aria-label="Zoek een website">
+    <select id="gsc" aria-label="Search Console-property" size="1" style="margin-top:8px"><option value="">Laden…</option></select>
     <div class="msg" id="gscmsg"></div>
     <div class="row2" id="extra" hidden>
       <div><label for="klant">Klantnaam</label><input id="klant" autocomplete="off"></div>
@@ -197,9 +198,9 @@ function check() { $("go").disabled = !($("gsc").value && st.sheetId && st.vrage
 async function loadSources() {
   try {
     const p = await call(S.gsc, "list_properties", {});
-    gscProps = (p.properties || p || []).map(x => x.site_url || x.siteUrl || x).filter(x => typeof x === "string")
-      .sort((a, b) => host(a).localeCompare(host(b)));
-    $("gsc").innerHTML = `<option value="">Kies een website</option>` + gscProps.map(p => `<option value="${esc(p)}">${esc(host(p))}${p.startsWith("sc-domain:") ? " (domein)" : ""}</option>`).join("");
+    gscProps = [...new Set((p.properties || p || []).map(x => x.site_url || x.siteUrl || x).filter(x => typeof x === "string"))]
+      .sort((a, b) => host(a).localeCompare(host(b)) || label(a).localeCompare(label(b)));
+    vulGsc();
     say("gscmsg", gscProps.length ? "" : "Je hebt nog geen toegang tot Search Console-properties.", gscProps.length ? "" : "warn");
   } catch (e) { $("gsc").innerHTML = `<option value="">Niet beschikbaar</option>`; say("gscmsg", errText(e), "warn"); }
   try {
@@ -214,6 +215,19 @@ async function loadSources() {
       id: String(x.property || "").replace("properties/", ""), name: x.display_name || x.displayName || x.property,
       account: a.display_name || a.displayName || "", acct: String(a.account || a.name || "").replace(/^(accountSummaries|accounts)\//, "")}))).filter(p => p.id);
   } catch { gaProps = []; }
+}
+// Volledig label: domein-property, of de URL zonder https:// met www en submap erbij.
+function label(p) {
+  if (p.startsWith("sc-domain:")) return p.slice(10) + "  (hele domein)";
+  return p.replace(/^https:\/\//, "").replace(/\/$/, "") || p;
+}
+function vulGsc() {
+  const q = $("zoek").value.trim().toLowerCase(), cur = $("gsc").value;
+  const lijst = gscProps.filter(p => !q || p.toLowerCase().includes(q));
+  $("gsc").innerHTML = `<option value="">${lijst.length ? `Kies een website (${lijst.length})` : "Geen website gevonden"}</option>` +
+    lijst.map(p => `<option value="${esc(p)}">${esc(label(p))}</option>`).join("");
+  if (lijst.includes(cur)) $("gsc").value = cur;
+  else if (lijst.length === 1) { $("gsc").value = lijst[0]; onSite(); }
 }
 function onSite() {
   const g = $("gsc").value, h = host(g);
@@ -438,6 +452,7 @@ function tab(which) {
 }
 $("t-new").onclick = () => tab("new"); $("t-list").onclick = () => tab("list");
 $("gsc").onchange = onSite;
+$("zoek").oninput = vulGsc;
 $("klant").oninput = () => { $("klant").dataset.edited = "1"; };
 $("url").addEventListener("input", () => { clearTimeout(window._t); window._t = setTimeout(checkSheet, 400); });
 const drop = $("drop");
