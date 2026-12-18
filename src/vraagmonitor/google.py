@@ -1,8 +1,11 @@
-"""Dunne laag over de gratis Google-API's: Search Console, Sheets en GA4.
+"""Dunne laag over de gratis Google-API's: Search Console, Sheets, GA4 en Secret Manager.
 
-Eén Follo service account. De klant voegt dat adres één keer toe in Search Console (en
-GA4), de artifact deelt de sheet ermee. In GitHub Actions logt de monitor sleutelloos in
-(Workload Identity Federation); lokaal kan een JSON-sleutel in GOOGLE_SERVICE_ACCOUNT_JSON.
+Twee soorten verbindingen:
+- het Follo service account, alleen voor het register en de kluis (in GitHub Actions
+  sleutelloos via Workload Identity Federation; lokaal een JSON-sleutel in
+  GOOGLE_SERVICE_ACCOUNT_JSON);
+- per set het eigen Google-account van de consultant (zie kluis.py), voor Search
+  Console, GA4 en de klantsheet. Klanten zien dus alleen accounts die ze al kennen.
 """
 
 from __future__ import annotations
@@ -51,7 +54,7 @@ class GoogleClient:
     def _call(self, method: str, url: str, **kw) -> dict:
         for poging in range(4):
             r = self.s.request(method, url, timeout=120, **kw)
-            if r.status_code in (429, 500, 503) and poging < 3:
+            if r.status_code in (429, 500, 502, 503, 504) and poging < 3:
                 time.sleep(2 ** poging * 5)
                 continue
             if r.status_code >= 400:

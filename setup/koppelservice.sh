@@ -2,8 +2,9 @@
 # Eenmalig, in de Google Cloud Shell, vanuit de map van deze repo:
 #   bash setup/koppelservice.sh
 # Zet de koppelservice neer waarmee consultants met hun eigen @folloagency.com-account
-# toestemming geven. Daarna vraagt het script om de Client-ID en het Client-secret van de
-# OAuth-client die je in de console aanmaakt (het script vertelt precies hoe).
+# toestemming geven. Halverwege vraagt het script om de Client-ID en het Client-secret van
+# de OAuth-client die je in de console aanmaakt (het script vertelt precies hoe). Latere
+# wijzigingen in koppeling/ rolt GitHub zelf uit (workflow Koppelservice uitrollen).
 set -euo pipefail
 PROJECT="${PROJECT:-follo-planner}"
 REGIO="${REGIO:-europe-west4}"
@@ -17,9 +18,14 @@ gcloud services enable run.googleapis.com secretmanager.googleapis.com cloudbuil
   artifactregistry.googleapis.com >/dev/null
 NUM="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
 
-echo "2/4 Rechten: het service account mag de kluis beheren, de bouwstraat mag bouwen…"
-gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:${SA}" \
-  --role=roles/secretmanager.admin --condition=None >/dev/null
+echo "2/4 Rechten: het service account beheert de kluis en mag de koppelservice bijwerken vanuit GitHub…"
+for ROL in secretmanager.admin run.admin cloudbuild.builds.editor artifactregistry.admin storage.admin \
+           serviceusage.serviceUsageConsumer; do
+  gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:${SA}" \
+    --role="roles/${ROL}" --condition=None >/dev/null
+done
+gcloud iam service-accounts add-iam-policy-binding "$SA" --member="serviceAccount:${SA}" \
+  --role=roles/iam.serviceAccountUser >/dev/null
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:${NUM}-compute@developer.gserviceaccount.com" \
   --role=roles/run.builder --condition=None >/dev/null 2>&1 || true
 
@@ -50,5 +56,5 @@ cat <<KLAAR
 
 Klaar. De koppelservice draait op:
   ${URL}
-Stuur deze URL aan Claude; die zet hem in de artifact. Test zelf: ${URL}/koppel
+Controle: ${URL}/gezond moet {"ok": true} tonen. Laat Claude weten dat het klaar is.
 KLAAR

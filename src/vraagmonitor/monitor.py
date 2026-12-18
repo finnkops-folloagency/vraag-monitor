@@ -16,6 +16,7 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from vraagmonitor.config import META_SET, META_STATUS, SetConfig
 from vraagmonitor.ga4 import per_landingspagina
@@ -26,6 +27,7 @@ from vraagmonitor.sheet import Werksheet, datum_serieel
 from vraagmonitor.signalen import bepaal, delta
 from vraagmonitor.tabel import Tabel
 
+NL = ZoneInfo("Europe/Amsterdam")
 MIN_AANDEEL_URL = 0.05
 MAX_ACTIEVENSTERS = 40
 
@@ -205,7 +207,7 @@ def schrijf_status(google, cfg: SetConfig, status: Status) -> None:
 
 def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
     vandaag = vandaag or date.today()
-    status = Status(cfg.id, laatste_meting=datetime.now().strftime("%Y-%m-%d %H:%M"))
+    status = Status(cfg.id, laatste_meting=datetime.now(NL).strftime("%Y-%m-%d %H:%M"))
     try:
         ws = Werksheet(google, cfg.sheet_id)
     except GoogleError as e:

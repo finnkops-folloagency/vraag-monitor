@@ -1,0 +1,31 @@
+name: Koppelservice uitrollen
+
+on:
+  push:
+    branches: [main]
+    paths: ["koppeling/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: koppelservice
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  uitrollen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/opzetten
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Uitrollen (instellingen en omgeving blijven zoals ze zijn)
+        run: |
+          gcloud run deploy vraag-monitor-koppeling --source koppeling --region europe-west4 \
+            --project "$(python3 -c 'import yaml;print(yaml.safe_load(open("installatie.yml"))["gcp_project"])')" --quiet
+      - name: Controle
+        run: |
+          URL="$(gcloud run services describe vraag-monitor-koppeling --region europe-west4 --format='value(status.url)')"
+          curl -fsS "$URL/gezond"

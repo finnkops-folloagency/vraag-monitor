@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Eenmalig, in de gratis Google Cloud Shell. Geeft deze repo sleutelloos toegang tot het
-# bestaande Follo service account (hetzelfde als de SEO-wachter), zodat klanten maar één
-# adres hoeven toe te voegen in Search Console en hun sheet maar met één adres delen.
+# Follo service account. Dat account komt alleen bij het register en de kluis; klanten
+# zien het nooit. Daarna: bash setup/koppelservice.sh
 #
 #   bash setup/installeer.sh <gcp-project-id> <github-eigenaar/repo> [service-account-e-mail]
 #   bash setup/installeer.sh follo-planner finnkops-folloagency/vraag-monitor
@@ -14,7 +14,7 @@ PROVIDER=vraag-monitor
 
 gcloud config set project "$PROJECT" >/dev/null
 echo "API's aanzetten…"
-gcloud services enable searchconsole.googleapis.com sheets.googleapis.com drive.googleapis.com analyticsdata.googleapis.com iamcredentials.googleapis.com sts.googleapis.com >/dev/null
+gcloud services enable searchconsole.googleapis.com sheets.googleapis.com analyticsdata.googleapis.com iamcredentials.googleapis.com sts.googleapis.com >/dev/null
 
 if ! gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then
   echo "Service account aanmaken…"

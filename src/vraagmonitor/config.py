@@ -1,9 +1,9 @@
 """Instellingen van één vragenset.
 
-Een set is één lijst vragen voor één website, in één tabblad van een Google Sheet. De
-instellingen staan niet in deze repo maar als ontwikkelaarsmetadata in die sheet zelf
-(sleutel `vraagmonitor.set`), gezet door de artifact *Vraag-monitor instellen*. Een sheet
-delen met het service account is dus de aanmelding; de repo vindt de sets zelf.
+Een set is één lijst vragen voor één website, in één tabblad van een Google Sheet. Alle
+sets staan in het Vraag-monitor register (tabblad Sets); de koppelservice zet een set
+daar neer zodra de consultant hem activeert. Pauze en GA4-keuze staan daarnaast als
+ontwikkelaarsmetadata (`vraagmonitor.set`) in de klantsheet, gezet door de artifact.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 
 META_SET = "vraagmonitor.set"
 META_STATUS = "vraagmonitor.status"
+META_KOPPELING = "vraagmonitor.koppeling"
 STANDAARD_TAB = "Vraag-monitor"
 
 
@@ -47,12 +48,3 @@ class SetConfig:
     def naar_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
 
-
-def uit_metadata(waarde: str, sheet_id: str) -> SetConfig:
-    raw = json.loads(waarde)
-    raw["sheet_id"] = sheet_id  # altijd de sheet waarin de metadata staat
-    bekend = {k: v for k, v in raw.items() if k in SetConfig.__dataclass_fields__}
-    for verplicht in ("id", "klant", "site", "gsc_property"):
-        if not str(bekend.get(verplicht) or "").strip():
-            raise ValueError(f"set in sheet {sheet_id}: '{verplicht}' ontbreekt")
-    return SetConfig(**bekend)

@@ -5,3 +5,4 @@ workload_identity_provider: "projects/631039866491/locations/global/workloadIden
 # Register van alle sets: kolom A-K schrijft de koppelservice, L-S de monitor (Finn is eigenaar).
 gcp_project: "follo-planner"
 register_id: "1RW1qLffLzqpnv3jnxk9fRbmYb_spX8vykma8k1BNM34"
+koppelservice_url: "https://vraag-monitor-koppeling-631039866491.europe-west4.run.app"

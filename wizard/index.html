@@ -87,6 +87,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
 .prog{list-style:none;padding:0;margin:12px 0 0}.prog li{margin:6px 0;font-size:14.5px}
 .prog li::before{content:"✓ ";color:var(--ok);font-weight:700}.prog li.w::before{content:"! ";color:var(--warn)}
 .hint{font-size:13.5px;color:var(--muted);margin:8px 0 0}
+.checks{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}.checks:empty{display:none}
+.checks li{border-radius:12px;padding:10px 14px;background:var(--okbg);color:var(--ok);font-size:14.5px}
+.checks li.w{background:var(--warnbg);color:var(--warn)}.checks li b{font-weight:600}
 @media(max-width:640px){.row2{grid-template-columns:minmax(0,1fr)}}
 </style>
 <nav class="tabs" role="tablist">
@@ -134,7 +137,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
     <h2>Activeer met je Google-account</h2>
     <p class="sub">De monitor meet met jouw eigen Follo-account, het account dat de klant al toegang gaf. Er komt niets bij de klant bij. De eerste keer vraagt Google om toestemming; daarna is het één klik.</p>
     <a class="btn big" id="activeer" target="_blank" rel="noopener" href="#">Activeer met mijn Google-account</a>
-    <p class="hint">Er opent een venster van Google. Vink alle vakjes aan en sluit het venster als er "Gestart" staat. Binnen het uur (werkdagen) staat het tabblad Vraag-monitor gevuld in je sheet.</p>
+    <p class="hint">Er opent een venster van Google. Kies je Follo-account en vink alle vakjes aan. Daarna zie je hier meteen of de monitor bij de sheet, Search Console en GA4 kan.</p>
+    <div class="msg" id="actmsg"></div>
+    <ul class="checks" id="checks"></ul>
   </div></div>
 </section>
 
@@ -159,9 +164,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
 
 <script>
 {
-const KOPPEL = "https://KOPPELSERVICE";  // URL van de koppelservice (Cloud Run)
+const KOPPEL = "https://vraag-monitor-koppeling-631039866491.europe-west4.run.app";  // koppelservice (Cloud Run)
 const TAB = "Vraag-monitor", IMPORT = TAB + " import";
-const S = {sheets: "Google Sheets", drive: "Google Drive", gsc: "Google Search Console - MCP", ga: "Google Analytics - MCP"};
+const S = {sheets: "Google Sheets", gsc: "Google Search Console - MCP", ga: "Google Analytics - MCP"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const pay = r => { const p = r && r.payload; return p && p.content && !Array.isArray(p.content) ? p.content : p; };
@@ -347,12 +352,13 @@ async function schrijfImport(sheetId, vragen, bron, tabs) {
 async function start() {
   const btn = $("go"); btn.disabled = true; $("prog").innerHTML = ""; say("gomsg", "");
   const step = (t, w) => { const li = document.createElement("li"); li.textContent = t; if (w) li.className = "w"; $("prog").appendChild(li); };
-  const g = $("gsc").value, h = host(g), klant = $("klant").value.trim() || naam(h);
+  const g = $("gsc").value, h = host(g), klant = $("klant").value.trim() || naam(h), sheetVanSet = st.sheetId;
   let cfg = st.meta.map(m => parseMaybe(m.metadataValue)).find(v => v && v.tab === TAB);
+  if (cfg) cfg = {...cfg, sheet_id: st.sheetId};
   try {
     if (!cfg) {
       cfg = {id: `${slug(h)}-${Date.now().toString(36).slice(-4)}`, klant, site: "https://" + (g.startsWith("sc-domain:") ? "www." + h : new URL(g).hostname),
-        gsc_property: g, ga4_property: $("ga").value, tab: TAB, consultant: me.name || "", consultant_email: me.email || "", actief: true, aangemaakt: nu()};
+        gsc_property: g, ga4_property: $("ga").value, tab: TAB, sheet_id: st.sheetId, consultant: me.name || "", consultant_email: me.email || "", actief: true, aangemaakt: nu()};
       await call(S.sheets, "update_spreadsheet", {spreadsheetId: st.sheetId, requests: [{createDeveloperMetadata: {developerMetadata: {
         metadataKey: "vraagmonitor.set", metadataValue: JSON.stringify(cfg), location: {spreadsheet: true}, visibility: "DOCUMENT"}}}]});
       step("Vragenset aangemeld");
@@ -362,15 +368,55 @@ async function start() {
     await bewaar({id: cfg.id, sheetId: st.sheetId, klant: cfg.klant, site: cfg.site, gsc: cfg.gsc_property, ga4: cfg.ga4_property || ""});
     say("gomsg", "Klaargezet. Nog één stap: activeer met je Google-account.", "ok");
     $("activeer").href = koppelLink(cfg);
+    $("activeer").onclick = () => volgActivatie(cfg.id, sheetVanSet);
+    say("actmsg", ""); $("checks").innerHTML = "";
     $("s4").hidden = false; $("s4").scrollIntoView({behavior: "smooth", block: "start"});
     st.vragen = []; $("url").value = ""; $("plak").value = ""; say("filemsg", ""); say("sheetmsg", ""); st.sheetId = ""; done("s2", false); done("s3", false);
   } catch (e) { say("gomsg", "Er ging iets mis: " + errText(e), "warn"); btn.disabled = false; }
 }
 
 function koppelLink(cfg) {
-  const json = JSON.stringify({...cfg, consultant_email: cfg.consultant_email || me.email || ""});
+  const {id, klant, site, gsc_property, sheet_id, tab, ga4_property, consultant} = cfg;
+  const json = JSON.stringify({id, klant, site, gsc_property, sheet_id: sheet_id || cfg.sheetId, tab, ga4_property, consultant,
+    consultant_email: me.email || cfg.consultant_email || ""});
   const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   return `${KOPPEL}/koppel?set=${b64}`;
+}
+
+// Activatie volgen: de koppelservice zet de uitkomst van de toegangstest in de sheet.
+const NAAM = {sheet: "Klantsheet", search_console: "Search Console", ga4: "GA4"};
+const OPLOSSING = {
+  sheet: e => `Vraag de eigenaar van de sheet om ${e} als Bewerker toe te voegen.`,
+  search_console: e => `Vraag de klant om ${e} toe te voegen in Search Console, of kies hierboven de property waar je wel toegang toe hebt.`,
+  ga4: e => `Vraag de klant om ${e} als Lezer toe te voegen in GA4. Zonder GA4 meet de monitor alles behalve omzet.`};
+function checksHtml(k) {
+  return ["sheet", "search_console", "ga4"].filter(x => k[x] && k[x] !== "Niet ingesteld").map(x => k[x] === "OK"
+    ? `<li><b>✓ ${NAAM[x]}</b></li>` : `<li class="w"><b>! ${NAAM[x]}:</b> ${esc(k[x])}. ${esc(OPLOSSING[x](k.email || "je account"))}</li>`).join("");
+}
+async function koppelingVan(sheetId, id) {
+  const p = await call(S.sheets, "get_spreadsheet", {spreadsheetId: sheetId, fields: ["developerMetadata"]});
+  const md = p.developerMetadata || [];
+  const vind = k => parseMaybe((md.find(m => m.metadataKey === k) || {}).metadataValue) || null;
+  return {md, koppeling: vind(`vraagmonitor.koppeling.${id}`), status: vind(`vraagmonitor.status.${id}`)};
+}
+let volg = 0;
+async function volgActivatie(id, sheetId) {
+  const mijn = ++volg, sinds = Date.now() - 60000;
+  say("actmsg", "Wacht op Google… rond de activatie af in het venster dat net openging.");
+  for (let i = 0; i < 90 && mijn === volg; i++) {
+    await new Promise(r => setTimeout(r, i < 20 ? 3000 : 6000));
+    try {
+      const {koppeling: k} = await koppelingVan(sheetId, id);
+      if (k && Date.parse(k.tijd) >= sinds) {
+        const goed = k.sheet === "OK" && k.search_console === "OK";
+        say("actmsg", goed ? `Geactiveerd met ${k.email}. Binnen een half uur staat het tabblad Vraag-monitor gevuld.` :
+          `Geactiveerd met ${k.email}, maar de toegang is nog niet compleet. Zodra die geregeld is, meet de monitor vanzelf.`, goed ? "ok" : "warn");
+        $("checks").innerHTML = checksHtml(k);
+        return;
+      }
+    } catch {}
+  }
+  if (mijn === volg) say("actmsg", "Nog geen bevestiging gezien. Is het venster van Google afgerond? Je kunt het ook later zien onder Mijn sets.", "warn");
 }
 
 // Mijn sets -----------------------------------------------------------------------------------
@@ -380,6 +426,7 @@ async function bewaar(s) {
 }
 function chip(label, v) {
   if (!v) return `<span class="chip">${esc(label)}: wordt getest</span>`;
+  if (v === "Niet ingesteld") return "";
   const ok = v === "OK";
   return `<span class="chip ${ok ? "ok" : v === "Niet ingesteld" ? "" : "warn"}" title="${esc(v)}">${esc(label)}: ${esc(ok ? "OK" : v)}</span>`;
 }
@@ -394,11 +441,11 @@ async function laadSets() {
     render();
     for (const s of sets) {
       try {
-        const p = await call(S.sheets, "get_spreadsheet", {spreadsheetId: s.sheetId, fields: ["developerMetadata"]});
-        const md = p.developerMetadata || [];
-        s.status = parseMaybe((md.find(m => m.metadataKey === `vraagmonitor.status.${s.id}`) || {}).metadataValue) || null;
+        const {md, koppeling, status} = await koppelingVan(s.sheetId, s.id);
+        s.status = status; s.koppeling = koppeling;
         const set = md.find(m => m.metadataKey === "vraagmonitor.set" && (parseMaybe(m.metadataValue) || {}).id === s.id);
-        s.metaId = set && set.metadataId; s.actief = set ? (parseMaybe(set.metadataValue) || {}).actief !== false : false; s.cfg = set && parseMaybe(set.metadataValue);
+        s.metaId = set && set.metadataId; s.actief = set ? (parseMaybe(set.metadataValue) || {}).actief !== false : false;
+        s.cfg = set && {...parseMaybe(set.metadataValue), sheet_id: s.sheetId};
       } catch (e) { s.fout = errText(e); }
       render();
     }
@@ -407,17 +454,22 @@ async function laadSets() {
 const getal = n => typeof n === "number" ? n.toLocaleString("nl-NL") : "–";
 function render() {
   $("list").innerHTML = sets.map((s, i) => {
-    const t = s.status || {};
+    const t = s.status || {}, k = s.koppeling;
+    const oud = t.laatste_meting && (Date.now() - new Date(t.laatste_meting.replace(" ", "T"))) > 2.5 * 864e5;
+    const nogNiet = !k && !t.laatste_meting;
+    const bron = t.laatste_meting ? t : (k || {});
     const sheet = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(s.sheetId)}/edit`;
     const chips = s.fout ? `<span class="chip warn">${esc(s.fout)}</span>` : s.actief === false ? `<span class="chip">Gepauzeerd</span>` :
-      (/Niet gekoppeld/.test(t.melding || "") ? `<span class="chip warn">Nog niet geactiveerd met je Google-account</span>` :
-      chip("Search Console", t.search_console) + chip("GA4", t.ga4) + chip("Sheet", t.sheet));
+      nogNiet ? `<span class="chip warn">Nog niet geactiveerd: klik op Activeer</span>` :
+      oud ? `<span class="chip warn">Al ${Math.floor((Date.now() - new Date(t.laatste_meting.replace(" ", "T"))) / 864e5)} dagen geen meting: klik op Activeer opnieuw</span>` :
+      chip("Search Console", bron.search_console) + chip("GA4", bron.ga4) + chip("Sheet", bron.sheet);
+    const wie = k ? `Gemeten met ${esc(k.email)}` : "";
     return `<div class="card set"><div><h3>${esc(s.klant)}</h3><div class="site">${esc(host(s.site))}</div>
       <div class="nums"><span><b>${esc(getal(t.actief))}</b>vragen gemeten</span><span><b>${esc(getal(t.met_data))}</b>met data</span></div></div>
-      <div><div class="chips">${chips}</div><p class="hint">${t.laatste_meting ? "Laatste meting " + esc(t.laatste_meting) : "Eerste meting volgt binnen het uur (werkdagen)"}${t.melding ? " · " + esc(t.melding) : ""}</p></div>
+      <div><div class="chips">${chips}</div><p class="hint">${t.laatste_meting ? "Laatste meting " + esc(t.laatste_meting) : nogNiet ? "" : "Eerste meting volgt binnen een half uur"}${t.melding ? " · " + esc(t.melding) : ""}${wie ? " · " + wie : ""}</p></div>
       <div class="sacts"><a class="btn" href="${sheet}" target="_blank" rel="noopener">Open sheet</a>
       <button type="button" class="btn alt" data-add="${i}">Vragen toevoegen</button>
-      ${s.cfg ? `<a class="btn alt" href="${esc(koppelLink(s.cfg))}" target="_blank" rel="noopener">${/Niet gekoppeld|Geen toegang/.test(t.melding + t.search_console) ? "Activeer opnieuw" : "Koppeling vernieuwen"}</a>` : ""}
+      ${s.cfg ? `<a class="btn ${nogNiet || oud ? "" : "alt"}" data-act="${i}" href="${esc(koppelLink(s.cfg))}" target="_blank" rel="noopener" title="Meet deze set met jouw Google-account">${nogNiet ? "Activeer" : oud || /Geen toegang/.test(String(bron.search_console)) ? "Activeer opnieuw" : "Meet met mijn account"}</a>` : ""}
       ${s.metaId ? `<button type="button" class="btn alt" data-pause="${i}">${s.actief === false ? "Hervatten" : "Pauzeren"}</button>` : ""}</div></div>`;
   }).join("");
 }
@@ -430,7 +482,7 @@ async function voegToe(f) {
   try {
     const p = await call(S.sheets, "get_spreadsheet", {spreadsheetId: s.sheetId, fields: ["sheets.properties.title"]});
     await schrijfImport(s.sheetId, res.lijst, res.bron, (p.sheets || []).map(x => x.properties.title));
-    say("listmsg", `${res.lijst.length.toLocaleString("nl-NL")} vragen klaargezet voor ${s.klant}. Binnen het uur staan ze in de sheet; dubbele vragen worden overgeslagen.`, "ok");
+    say("listmsg", `${res.lijst.length.toLocaleString("nl-NL")} vragen klaargezet voor ${s.klant}. Binnen een half uur staan ze in de sheet; dubbele vragen worden overgeslagen.`, "ok");
   } catch (e) { say("listmsg", errText(e), "warn"); }
 }
 async function pauze(i) {
@@ -468,7 +520,8 @@ $("plaklink").onclick = () => { $("plak").hidden = false; $("plak").focus(); };
 $("plak").oninput = plak;
 $("go").onclick = start;
 $("list").onclick = e => {
-  const a = e.target.closest("[data-add]"), p = e.target.closest("[data-pause]");
+  const a = e.target.closest("[data-add]"), p = e.target.closest("[data-pause]"), act = e.target.closest("[data-act]");
+  if (act) { say("listmsg", "Rond de activatie af in het venster van Google. Deze lijst ververst vanzelf.", ""); [20, 45, 90].forEach(t => setTimeout(laadSets, t * 1000)); }
   if (a) { doelSet = +a.dataset.add; $("addfile").click(); }
   if (p) { p.disabled = true; pauze(+p.dataset.pause); }
 };

@@ -12,7 +12,7 @@ Eén repo voor alle consultants. Consultants komen nooit in GitHub: ze gebruiken
 
 De monitor meet met het eigen @folloagency.com-account van de consultant: het account dat de klant al toegang gaf in Search Console en GA4. Er komt niets bij de klant bij.
 
-Binnen het uur staat het tabblad **Vraag-monitor** in de sheet, gevuld. Daarna ververst het elke nacht.
+Direct na het activeren laat de artifact zien of jouw account bij de sheet, Search Console en GA4 kan, met de oplossing als iets ontbreekt. Binnen een half uur staat het tabblad **Vraag-monitor** gevuld in de sheet. Daarna ververst het elke nacht.
 
 Vragen toevoegen kan via de artifact (*Mijn sets*, *Vragen toevoegen*) of door ze onderaan in het tabblad te plakken: de monitor geeft ze een Vraag-ID en meet ze bij de volgende run.
 
@@ -23,7 +23,7 @@ Vragen toevoegen kan via de artifact (*Mijn sets*, *Vragen toevoegen*) of door z
 | Paars | consultant | Vraag, Zoekvolume, Cluster, Doelpagina, Prioriteit, Status, Actiedatum, Actie, Actie omschrijving |
 | Grijs | monitor | Vraag-ID, Signaal, Toelichting, vertoningen, kliks en positie met verschil t.o.v. 3, 6 en 12 maanden, CTR, Top-URL, rankende URL's met aandeel, GA4-sessies en -omzet van de Top-URL, trend per maand, actiemeting en actiehistorie |
 
-Elke kop heeft een notitie met de definitie. De monitor schrijft nooit in paarse kolommen. Sorteren en filteren mag; doe dat liever niet terwijl de meting draait (06:41 en op werkdagen rond kwart over het uur).
+Elke kop heeft een notitie met de definitie. De monitor schrijft nooit in paarse kolommen. Sorteren en filteren mag; doe dat liever niet terwijl de meting draait (rond 06:41; nieuwe sets en vragen worden elk kwartier opgepikt).
 
 **Signalen** (één per vraag, in deze volgorde): *Geen data*, *Weinig data* (overal onder 20 vertoningen), *Kannibalisatie* (2e URL ≥ 20% van de vertoningen), *Doelpagina rankt niet*, *Nieuw*, *Daler* (≤ −20% of ≥ 3 plaatsen verlies t.o.v. 12 maanden), *Stijger* (≥ +30% of ≥ 3 plaatsen winst), *Kans* (positie 4 tot 15), *Stabiel*. Daarnaast *Variant* (zelfde zoekopdrachten als een andere vraag, cijfers tellen daar) en *Gepauzeerd*. Onder 10 kliks vergelijkt de monitor vertoningen in plaats van kliks.
 
@@ -33,8 +33,8 @@ Elke kop heeft een notitie met de definitie. De monitor schrijft nooit in paarse
 
 ## Hoe het werkt
 
-- **Activeren = toestemming geven.** De artifact zet de vragen en instellingen in de klantsheet en stuurt de consultant naar de **koppelservice** (map `koppeling/`, Cloud Run). Daar logt hij in met Google. De service bewaart zijn toestemming (refresh token) versleuteld in Google Secret Manager en zet de set in het **Vraag-monitor register**. Er staat geen klantenlijst in deze repo.
-- **Meten** draait in GitHub Actions. Per set haalt de monitor de toestemming van de eigen consultant uit de kluis en meet daarmee Search Console, GA4 en de sheet. Het Follo service account komt alleen bij het register en de kluis, nooit bij klanten.
+- **Activeren = toestemming geven.** De artifact zet de vragen en instellingen in de klantsheet en stuurt de consultant naar de **koppelservice** (map `koppeling/`, Cloud Run). Daar logt hij in met Google. De service bewaart zijn toestemming (refresh token) versleuteld in Google Secret Manager, test meteen de toegang tot sheet, Search Console en GA4 (uitkomst als metadata `vraagmonitor.koppeling.<set-id>` in de sheet, die de artifact toont) en zet de set in het **Vraag-monitor register**. Er staat geen klantenlijst in deze repo.
+- **Meten** draait in GitHub Actions. Per set haalt de monitor de toestemming van de eigen consultant uit de kluis en meet daarmee Search Console, GA4 en de sheet. Het Follo service account komt alleen bij het register en de kluis, nooit bij klanten. Sets worden met vier tegelijk gemeten. Trekt iemand zijn toestemming in of verdwijnt het account, dan meldt de monitor "Koppeling verlopen" en toont de artifact de knop Activeer opnieuw.
 - **Status terug.** Na elke run staat de status in de sheet (`vraagmonitor.status.<set-id>`; de artifact toont die) en in het register (kolom L t/m S).
 - **Een consultant vertrekt?** Een collega activeert de set opnieuw met zijn eigen account (Mijn sets, Koppeling vernieuwen) en past in het register de e-mail aan.
 
@@ -50,7 +50,7 @@ Elke kop heeft een notitie met de definitie. De monitor schrijft nooit in paarse
 
 1. Cloud Shell: `bash setup/installeer.sh follo-planner finnkops-folloagency/vraag-monitor` (inloggen van GitHub bij Google).
 2. Cloud Shell, vanuit de repo: `bash setup/koppelservice.sh` (koppelservice, kluis en OAuth-client; het script legt de twee consoleklikken uit).
-3. Zet de URL van de koppelservice in `wizard/index.html` (`KOPPEL`).
+3. De artifact gebruikt het vaste adres `https://vraag-monitor-koppeling-631039866491.europe-west4.run.app` (`KOPPEL` in `wizard/index.html`). Wijzigingen in `koppeling/` rolt GitHub daarna zelf uit (workflow *Koppelservice uitrollen*).
 4. `installatie.yml` bevat het service account, de inlogkoppeling, het project en het ID van het register.
 5. Deel de artifact met de organisatie. Consultants hebben de connectoren Google Sheets, Google Search Console en Google Analytics nodig.
 

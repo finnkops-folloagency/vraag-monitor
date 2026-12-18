@@ -11,7 +11,12 @@ import base64
 import hashlib
 import json
 
+from google.auth.exceptions import RefreshError
+
 from vraagmonitor.google import GoogleClient, GoogleError
+
+# Google weigert de opgeslagen toestemming (ingetrokken, account weg): opnieuw activeren.
+VERLOPEN = RefreshError
 
 CONSULTANT_SCOPES = [
     "https://www.googleapis.com/auth/webmasters.readonly",

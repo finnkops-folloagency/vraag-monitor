@@ -14,14 +14,17 @@ import argparse
 import os
 import sys
 import traceback
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import yaml
 
 from vraagmonitor.google import GoogleClient
-from vraagmonitor.kluis import Kluis
+from vraagmonitor.kluis import VERLOPEN, Kluis
 from vraagmonitor.monitor import Status, draai_set, instellingen_uit_sheet, is_nieuw_werk, status_rij, vind_sets
 
+PARALLEL = 4  # sets tegelijk; elke set heeft zijn eigen verbinding
+NIET_GEKOPPELD = "Niet gekoppeld: klik in de artifact bij Mijn sets op Activeer"
 SCHRIJF = {"sheets_put", "sheets_put_many", "sheets_clear", "sheets_batch_update"}
 
 
@@ -38,6 +41,12 @@ class DroogGoogle:
                 return {}
             return niets
         return getattr(self._g, naam)
+
+
+def foutmelding(e: Exception) -> str:
+    if isinstance(e, VERLOPEN):
+        return "Koppeling verlopen: klik in de artifact bij Mijn sets op Activeer opnieuw"
+    return f"Run mislukt: {str(e)[:150]}"
 
 
 def installatie() -> dict:
@@ -90,13 +99,15 @@ def main(argv: list[str] | None = None) -> int:
         sets = [x for x in sets if x[0].id == args.set]
         if not sets:
             raise SystemExit(f"Set '{args.set}' staat niet in het register.")
-    mislukt = gemeten = 0
+
+    # Toestemming ophalen gebeurt hier, achter elkaar; meten daarna parallel.
+    taken, klaar = [], []
     for s, rij in sets:
         st = Status(s.id)
         try:
             g = kluis.consultant(s.consultant_email)
             if not g:
-                st.melding = "Niet gekoppeld: klik in de artifact op Activeer met mijn Google-account"
+                st.melding = NIET_GEKOPPELD
             else:
                 s = instellingen_uit_sheet(s, g)
                 if not s.actief:
@@ -104,21 +115,42 @@ def main(argv: list[str] | None = None) -> int:
                 elif args.cmd == "run-alle" and args.alleen_nieuw and not is_nieuw_werk(s, g):
                     continue
                 else:
-                    st = draai_set(s, DroogGoogle(g) if args.droog else g)
-                    gemeten += 1
-            print(st.samenvatting())
+                    taken.append((s, rij, DroogGoogle(g) if args.droog else g))
+                    continue
+        except Exception as e:
+            st.melding = foutmelding(e)
+            print(f"::warning::{s.id}: {e}")
+        klaar.append((s, rij, st, False))
+
+    def meet(taak):
+        s, rij, g = taak
+        try:
+            return s, rij, draai_set(s, g), False
         except Exception as e:  # één set mag de rest niet stoppen
-            mislukt += 1
-            st.melding = f"Run mislukt: {str(e)[:150]}"
+            st = Status(s.id)
+            st.melding = foutmelding(e)
             print(f"::error::{s.id}: {e}")
             traceback.print_exc()
-        if not args.droog:
-            try:
-                sa.sheets_put(reg, f"Sets!L{rij}:S{rij}", [status_rij(st)])
-            except Exception as e:
-                print(f"::warning::register niet bijgewerkt voor {s.id}: {e}")
-    return 1 if mislukt and not gemeten else 0
+            return s, rij, st, not isinstance(e, VERLOPEN)
 
+    def register(s, rij, st):
+        print(st.samenvatting())
+        if args.droog:
+            return
+        try:
+            sa.sheets_put(reg, f"Sets!L{rij}:S{rij}", [status_rij(st)])
+        except Exception as e:
+            print(f"::warning::register niet bijgewerkt voor {s.id}: {e}")
+
+    for s, rij, st, _ in klaar:
+        register(s, rij, st)
+    mislukt = 0
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+        for fut in as_completed([pool.submit(meet, t) for t in taken]):
+            s, rij, st, fout = fut.result()
+            mislukt += fout
+            register(s, rij, st)
+    return 1 if mislukt and mislukt == len(taken) else 0
 
 if __name__ == "__main__":
     sys.exit(main())
