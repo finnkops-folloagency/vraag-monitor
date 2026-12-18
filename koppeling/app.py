@@ -278,6 +278,8 @@ def callback():
         except Exception:
             fout = ""
         print(f"token-uitwisseling mislukt: {r.status_code} {r.text[:300]}", flush=True)
+        if fout == "invalid_client":
+            client.cache_clear()  # nieuw secret in de kluis direct oppikken
         uitleg = {"invalid_client": "Het Client secret in de kluis (vm-oauth-client) klopt niet. De beheerder moet het opnieuw invoeren.",
                   "redirect_uri_mismatch": "De redirect-URL in de OAuth-client klopt niet met het adres van de koppelservice.",
                   "invalid_grant": "De inlogcode was al gebruikt of verlopen."}.get(fout, "")
