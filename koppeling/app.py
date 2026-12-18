@@ -273,7 +273,16 @@ def callback():
         "code": request.args.get("code"), "client_id": client()["client_id"], "client_secret": client()["client_secret"],
         "redirect_uri": redirect_uri(), "grant_type": "authorization_code"}, timeout=30)
     if r.status_code != 200:
-        return pagina("Er ging iets mis", tekst("Google weigerde de koppeling. Klik in de artifact opnieuw op Activeer."), 400)
+        try:
+            fout = r.json().get("error", "")
+        except Exception:
+            fout = ""
+        print(f"token-uitwisseling mislukt: {r.status_code} {r.text[:300]}", flush=True)
+        uitleg = {"invalid_client": "Het Client secret in de kluis (vm-oauth-client) klopt niet. De beheerder moet het opnieuw invoeren.",
+                  "redirect_uri_mismatch": "De redirect-URL in de OAuth-client klopt niet met het adres van de koppelservice.",
+                  "invalid_grant": "De inlogcode was al gebruikt of verlopen."}.get(fout, "")
+        return pagina("Er ging iets mis", tekst(f"Google weigerde de koppeling ({html.escape(fout or str(r.status_code))}). {uitleg} "
+                                                "Klik daarna in de artifact opnieuw op Activeer."), 400)
     tok = r.json()
     info = requests.get("https://openidconnect.googleapis.com/v1/userinfo",
                         headers={"Authorization": f"Bearer {tok['access_token']}"}, timeout=30).json()
