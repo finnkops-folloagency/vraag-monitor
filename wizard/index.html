@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vraag-monitor instellen</title>
-<meta name="claude:search" content="Instelpagina voor de Follo vraag-monitor. Een consultant kiest een website, plakt de link van de klantsheet en sleept een bestand met zoekvragen erin; daarna meet de monitor elke nacht per vraag hoe de klant presteert in Google. Paarse Follo-stijl met een overzicht van eigen vragensets en hun status.">
+<meta name="claude:search" content="Instelpagina voor de Follo vraag-monitor. Een consultant kiest een website, plakt de link van de klantsheet, sleept een bestand met zoekvragen erin en activeert met zijn eigen Google-account; daarna meet de monitor elke nacht per vraag hoe de klant presteert in Google. Paarse Follo-stijl met een overzicht van eigen vragensets en hun status.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700&family=DM+Serif+Text&family=Inter:wght@300;400;600&display=swap">
 <style>
@@ -44,7 +44,7 @@ header{background:var(--deep);color:#fff;padding:clamp(28px,4vw,52px) max(5vw,16
     <div>
       <div class="brand"><svg viewBox="40 40 185 240" aria-hidden="true"><g fill="#fff"><rect x="106.1" y="159.16" width="53.05" height="53.05"/><path d="M53.05,265.26h53.05v-53.05c-29.3,0-53.05,23.75-53.05,53.05Z"/><path d="M53.05,132.63c0,14.65,11.88,26.53,26.53,26.53h26.53v-53.05h-26.53c-14.65,0-26.53,11.88-26.53,26.53Z"/><path d="M106.1,53.05v53.05h52.92c29.3,0,53.05-23.75,53.05-53.05h-105.97Z"/></g></svg>Vraag-monitor</div>
       <h1>Elke vraag <span class="hl">gemeten</span>, zonder giswerk.</h1>
-      <p class="lead">Kies de website, plak de klantsheet en sleep je vragen erin. Daarna meet de monitor elke nacht per vraag vertoningen, kliks, positie, rankende pagina's en omzet, in één tabblad.</p>
+      <p class="lead">Kies de website, plak de klantsheet, sleep je vragen erin en activeer met je eigen Google-account. Daarna meet de monitor elke nacht per vraag vertoningen, kliks, positie, rankende pagina's en omzet, in één tabblad.</p>
     </div>
     <div class="pv" aria-label="Voorbeeld van het tabblad Vraag-monitor">
       <div class="h">Tabblad Vraag-monitor <small>voorbeeld</small></div>
@@ -95,11 +95,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
 </nav>
 
 <main>
-<div class="msg warn" id="nomcp" hidden>Open deze pagina in Claude. Zet daar de connectoren Google Sheets, Google Drive, Google Search Console en Google Analytics aan.</div>
+<div class="msg warn" id="nomcp" hidden>Open deze pagina in Claude. Zet daar de connectoren Google Sheets, Google Search Console en Google Analytics aan.</div>
 
 <section id="v-new">
   <div class="card step" id="s1"><div class="num">1</div><div>
-    <h2>Website</h2><p class="sub">Kies uit de Search Console-properties waar jij toegang toe hebt.</p>
+    <h2>Website</h2><p class="sub">Kies uit de Search Console-properties van jouw account. De monitor meet met precies deze toegang.</p>
     <input id="zoek" type="search" autocomplete="off" placeholder="Zoek op domein of submap, bijv. ikea.com/nl" aria-label="Zoek een website">
     <select id="gsc" aria-label="Search Console-property" size="1" style="margin-top:8px"><option value="">Laden…</option></select>
     <div class="msg" id="gscmsg"></div>
@@ -131,12 +131,10 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
   </div>
 
   <div class="card step" id="s4" hidden><div class="num">4</div><div>
-    <h2>Laatste stap: toegang in Search Console</h2>
-    <p class="sub">Alleen de eerste keer per klant. De monitor meet met een eigen Follo-account, nooit met dat van jou.</p>
-    <div class="copy"><code id="sa">seo-wachter@follo-planner.iam.gserviceaccount.com</code><button type="button" class="btn" id="cp">Kopieer</button></div>
-    <div class="acts"><a class="btn alt" id="l1" target="_blank" rel="noopener" href="https://search.google.com/search-console/users">Open Search Console: voeg toe als Beperkt</a>
-    <a class="btn alt" id="l2" target="_blank" rel="noopener" href="https://analytics.google.com/analytics/web/" hidden>Open GA4: voeg toe als Viewer</a></div>
-    <p class="hint">Staat dit adres er al (bijvoorbeeld via de SEO-wachter)? Dan hoef je niets te doen. Onder Mijn sets zie je binnen het uur of alles werkt.</p>
+    <h2>Activeer met je Google-account</h2>
+    <p class="sub">De monitor meet met jouw eigen Follo-account, het account dat de klant al toegang gaf. Er komt niets bij de klant bij. De eerste keer vraagt Google om toestemming; daarna is het één klik.</p>
+    <a class="btn big" id="activeer" target="_blank" rel="noopener" href="#">Activeer met mijn Google-account</a>
+    <p class="hint">Er opent een venster van Google. Vink alle vakjes aan en sluit het venster als er "Gestart" staat. Binnen het uur (werkdagen) staat het tabblad Vraag-monitor gevuld in je sheet.</p>
   </div></div>
 </section>
 
@@ -161,7 +159,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
 
 <script>
 {
-const SA = "seo-wachter@follo-planner.iam.gserviceaccount.com";
+const KOPPEL = "https://KOPPELSERVICE";  // URL van de koppelservice (Cloud Run)
 const TAB = "Vraag-monitor", IMPORT = TAB + " import";
 const S = {sheets: "Google Sheets", drive: "Google Drive", gsc: "Google Search Console - MCP", ga: "Google Analytics - MCP"};
 const $ = id => document.getElementById(id);
@@ -238,7 +236,6 @@ function onSite() {
   $("ga").innerHTML = `<option value="">Geen GA4</option>` + gaProps.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.account)})</option>`).join("");
   const best = gaProps.find(p => (p.name + " " + p.account).toLowerCase().includes(kern));
   $("ga").value = best ? best.id : "";
-  $("l1").href = "https://search.google.com/search-console/users?resource_id=" + encodeURIComponent(g);
   done("s1", true);
 }
 
@@ -353,8 +350,6 @@ async function start() {
   const g = $("gsc").value, h = host(g), klant = $("klant").value.trim() || naam(h);
   let cfg = st.meta.map(m => parseMaybe(m.metadataValue)).find(v => v && v.tab === TAB);
   try {
-    try { await call(S.drive, "share_file", {fileId: st.sheetId, emailAddress: SA, role: "writer"}); step("Sheet gedeeld met de monitor"); }
-    catch (e) { step(`Delen lukte niet: deel de sheet zelf als Bewerker met ${SA}`, true); }
     if (!cfg) {
       cfg = {id: `${slug(h)}-${Date.now().toString(36).slice(-4)}`, klant, site: "https://" + (g.startsWith("sc-domain:") ? "www." + h : new URL(g).hostname),
         gsc_property: g, ga4_property: $("ga").value, tab: TAB, consultant: me.name || "", consultant_email: me.email || "", actief: true, aangemaakt: nu()};
@@ -365,12 +360,17 @@ async function start() {
     await schrijfImport(st.sheetId, st.vragen, st.bron, st.tabs);
     step(`${st.vragen.length.toLocaleString("nl-NL")} vragen klaargezet`);
     await bewaar({id: cfg.id, sheetId: st.sheetId, klant: cfg.klant, site: cfg.site, gsc: cfg.gsc_property, ga4: cfg.ga4_property || ""});
-    say("gomsg", `Klaar. Binnen het uur (op werkdagen) staat het tabblad Vraag-monitor in "${st.title}", gevuld met metingen.`, "ok");
-    const ga = gaProps.find(p => p.id === cfg.ga4_property);
-    $("l2").hidden = !ga; if (ga) $("l2").href = `https://analytics.google.com/analytics/web/#/a${ga.acct}p${ga.id}/admin/suitepermissions`;
+    say("gomsg", "Klaargezet. Nog één stap: activeer met je Google-account.", "ok");
+    $("activeer").href = koppelLink(cfg);
     $("s4").hidden = false; $("s4").scrollIntoView({behavior: "smooth", block: "start"});
     st.vragen = []; $("url").value = ""; $("plak").value = ""; say("filemsg", ""); say("sheetmsg", ""); st.sheetId = ""; done("s2", false); done("s3", false);
   } catch (e) { say("gomsg", "Er ging iets mis: " + errText(e), "warn"); btn.disabled = false; }
+}
+
+function koppelLink(cfg) {
+  const json = JSON.stringify({...cfg, consultant_email: cfg.consultant_email || me.email || ""});
+  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `${KOPPEL}/koppel?set=${b64}`;
 }
 
 // Mijn sets -----------------------------------------------------------------------------------
@@ -410,12 +410,14 @@ function render() {
     const t = s.status || {};
     const sheet = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(s.sheetId)}/edit`;
     const chips = s.fout ? `<span class="chip warn">${esc(s.fout)}</span>` : s.actief === false ? `<span class="chip">Gepauzeerd</span>` :
-      chip("Search Console", t.search_console) + chip("GA4", t.ga4) + chip("Sheet", t.sheet);
+      (/Niet gekoppeld/.test(t.melding || "") ? `<span class="chip warn">Nog niet geactiveerd met je Google-account</span>` :
+      chip("Search Console", t.search_console) + chip("GA4", t.ga4) + chip("Sheet", t.sheet));
     return `<div class="card set"><div><h3>${esc(s.klant)}</h3><div class="site">${esc(host(s.site))}</div>
       <div class="nums"><span><b>${esc(getal(t.actief))}</b>vragen gemeten</span><span><b>${esc(getal(t.met_data))}</b>met data</span></div></div>
       <div><div class="chips">${chips}</div><p class="hint">${t.laatste_meting ? "Laatste meting " + esc(t.laatste_meting) : "Eerste meting volgt binnen het uur (werkdagen)"}${t.melding ? " · " + esc(t.melding) : ""}</p></div>
       <div class="sacts"><a class="btn" href="${sheet}" target="_blank" rel="noopener">Open sheet</a>
       <button type="button" class="btn alt" data-add="${i}">Vragen toevoegen</button>
+      ${s.cfg ? `<a class="btn alt" href="${esc(koppelLink(s.cfg))}" target="_blank" rel="noopener">${/Niet gekoppeld|Geen toegang/.test(t.melding + t.search_console) ? "Activeer opnieuw" : "Koppeling vernieuwen"}</a>` : ""}
       ${s.metaId ? `<button type="button" class="btn alt" data-pause="${i}">${s.actief === false ? "Hervatten" : "Pauzeren"}</button>` : ""}</div></div>`;
   }).join("");
 }
@@ -465,7 +467,6 @@ $("file").onchange = e => { const f = e.target.files[0]; if (f) bestand(f); e.ta
 $("plaklink").onclick = () => { $("plak").hidden = false; $("plak").focus(); };
 $("plak").oninput = plak;
 $("go").onclick = start;
-$("cp").onclick = async () => { try { await navigator.clipboard.writeText(SA); $("cp").textContent = "Gekopieerd"; setTimeout(() => $("cp").textContent = "Kopieer", 1500); } catch {} };
 $("list").onclick = e => {
   const a = e.target.closest("[data-add]"), p = e.target.closest("[data-pause]");
   if (a) { doelSet = +a.dataset.add; $("addfile").click(); }

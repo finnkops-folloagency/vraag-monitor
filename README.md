@@ -8,8 +8,9 @@ Eén repo voor alle consultants. Consultants komen nooit in GitHub: ze gebruiken
 
 1. Open de artifact *Vraag-monitor instellen* in Claude.
 2. Kies de website, plak de URL van de klantsheet en sleep het vragenbestand erin (Ahrefs, AlsoAsked, een PAA-export of een eigen lijst; de vraag- en volumekolom worden herkend).
-3. Klik **Starten**. De artifact deelt de sheet met het Follo service account en zet de instellingen in de sheet.
-4. Alleen de eerste keer per klant: voeg het service account toe in Search Console (en GA4). De artifact geeft het adres met een kopieerknop en een directe link.
+3. Klik **Starten**, daarna **Activeer met mijn Google-account**. De eerste keer vraagt Google om toestemming; daarna is het één klik.
+
+De monitor meet met het eigen @folloagency.com-account van de consultant: het account dat de klant al toegang gaf in Search Console en GA4. Er komt niets bij de klant bij.
 
 Binnen het uur staat het tabblad **Vraag-monitor** in de sheet, gevuld. Daarna ververst het elke nacht.
 
@@ -32,22 +33,26 @@ Elke kop heeft een notitie met de definitie. De monitor schrijft nooit in paarse
 
 ## Hoe het werkt
 
-- **Aanmelden = delen.** De artifact zet de instellingen als ontwikkelaarsmetadata in de klantsheet (`vraagmonitor.set`) en deelt de sheet met het service account. De monitor zoekt zelf alle sheets die met hem gedeeld zijn. Er staat geen klantenlijst in deze repo.
-- **Status terug.** Na elke run zet de monitor de status in de sheet (`vraagmonitor.status.<set-id>`; de artifact toont die) en in het **Vraag-monitor register** (overzicht voor de beheerder).
-- **Meten** draait in GitHub Actions met het Follo service account, nooit met het account van een consultant. Alles blijft werken als iemand vertrekt.
+- **Activeren = toestemming geven.** De artifact zet de vragen en instellingen in de klantsheet en stuurt de consultant naar de **koppelservice** (map `koppeling/`, Cloud Run). Daar logt hij in met Google. De service bewaart zijn toestemming (refresh token) versleuteld in Google Secret Manager en zet de set in het **Vraag-monitor register**. Er staat geen klantenlijst in deze repo.
+- **Meten** draait in GitHub Actions. Per set haalt de monitor de toestemming van de eigen consultant uit de kluis en meet daarmee Search Console, GA4 en de sheet. Het Follo service account komt alleen bij het register en de kluis, nooit bij klanten.
+- **Status terug.** Na elke run staat de status in de sheet (`vraagmonitor.status.<set-id>`; de artifact toont die) en in het register (kolom L t/m S).
+- **Een consultant vertrekt?** Een collega activeert de set opnieuw met zijn eigen account (Mijn sets, Koppeling vernieuwen) en past in het register de e-mail aan.
 
 | Onderdeel | Map |
 |-|-|
-| Sets vinden, meten, status | `src/vraagmonitor/monitor.py` |
+| Sets uit het register, meten, status | `src/vraagmonitor/monitor.py` |
+| Toestemming per consultant | `src/vraagmonitor/kluis.py`, `koppeling/app.py` |
 | Het tabblad (kolommen, opmaak, lezen en schrijven) | `src/vraagmonitor/tabel.py` |
 | Search Console, GA4, signalen, koppeling vraag | `gsc.py`, `ga4.py`, `signalen.py`, `matcher.py` |
 | Artifact [Vraag-monitor instellen](https://claude.ai/artifact/R1ZrLev1k4F3s4DZGJx7PR) | `wizard/index.html` |
 
 ## Beheer (eenmalig)
 
-1. Cloud Shell: `bash setup/installeer.sh follo-planner finnkops-folloagency/vraag-monitor` (zet ook de Drive- en GA4-API aan).
-2. `installatie.yml` bevat het service account, de inlogkoppeling en het ID van het register.
-3. Deel de artifact met de organisatie. Consultants hebben de connectoren Google Sheets, Google Drive, Google Search Console en Google Analytics nodig.
+1. Cloud Shell: `bash setup/installeer.sh follo-planner finnkops-folloagency/vraag-monitor` (inloggen van GitHub bij Google).
+2. Cloud Shell, vanuit de repo: `bash setup/koppelservice.sh` (koppelservice, kluis en OAuth-client; het script legt de twee consoleklikken uit).
+3. Zet de URL van de koppelservice in `wizard/index.html` (`KOPPEL`).
+4. `installatie.yml` bevat het service account, de inlogkoppeling, het project en het ID van het register.
+5. Deel de artifact met de organisatie. Consultants hebben de connectoren Google Sheets, Google Search Console en Google Analytics nodig.
 
 Handmatig draaien: *Actions*, *Meting*, *Run workflow* (optioneel één set-ID, optioneel droog).
 
@@ -59,7 +64,7 @@ GOOGLE_SERVICE_ACCOUNT_JSON="$(cat sleutel.json)" vraagmonitor run <set-id> --dr
 
 ## Kosten
 
-Search Console-, Sheets-, Drive- en GA4-API: gratis binnen de quota. GitHub Actions: gratis voor een public repo.
+Search Console-, Sheets- en GA4-API: gratis binnen de quota. Cloud Run: gratis binnen het gratis gebruik. Secret Manager: circa € 0,06 per consultant per maand. GitHub Actions: gratis voor een public repo.
 
 ## Roadmap
 

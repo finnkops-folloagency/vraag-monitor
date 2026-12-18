@@ -17,7 +17,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 
-from vraagmonitor.config import META_SET, META_STATUS, SetConfig, uit_metadata
+from vraagmonitor.config import META_SET, META_STATUS, SetConfig
 from vraagmonitor.ga4 import per_landingspagina
 from vraagmonitor.google import GoogleError
 from vraagmonitor.gsc import VENSTER, Meting, Rapporten, laatste_dag, maanden, pad, vensters
@@ -28,7 +28,6 @@ from vraagmonitor.tabel import Tabel
 
 MIN_AANDEEL_URL = 0.05
 MAX_ACTIEVENSTERS = 40
-SERVICE_ACCOUNT = "seo-wachter@follo-planner.iam.gserviceaccount.com"
 
 
 @dataclass
@@ -53,21 +52,44 @@ class Status:
 
 
 # Sets vinden ---------------------------------------------------------------------------
+# Het register (tabblad Sets) is de lijst van alle sets. De koppelservice zet er een rij in
+# als een consultant een set activeert; kolom A t/m K zijn instellingen, L t/m S status.
 
-def vind_sets(google) -> tuple[list[SetConfig], list[str]]:
+def sheet_id_uit(url: str) -> str:
+    m = re.search(r"/spreadsheets/d/([\w-]+)", url or "")
+    return m.group(1) if m else (url or "").strip()
+
+
+def vind_sets(sa, register_id: str) -> tuple[list[tuple[SetConfig, int]], list[str]]:
     sets, fouten = [], []
-    for f in google.gedeelde_sheets():
-        try:
-            metas = google.metadata(f["id"], META_SET)
-        except GoogleError as e:
-            fouten.append(f"{f.get('name')}: metadata niet leesbaar ({e.status})")
+    rijen = sa.sheets_get(register_id, "Sets!A2:K")
+    for nr, r in enumerate(rijen, start=2):
+        r = r + [""] * (11 - len(r))
+        if not r[0].strip():
             continue
-        for m in metas:
-            try:
-                sets.append(uit_metadata(m["metadataValue"], f["id"]))
-            except (ValueError, KeyError, json.JSONDecodeError) as e:
-                fouten.append(f"{f.get('name')}: {e}")
+        try:
+            cfg = SetConfig(id=r[0].strip(), klant=r[1], site=r[2], consultant=r[3], consultant_email=r[4].strip(),
+                            sheet_id=sheet_id_uit(r[5]), tab=r[6] or "Vraag-monitor", gsc_property=r[7].strip(),
+                            ga4_property=r[8].strip(), actief=r[9].strip().lower() != "nee", aangemaakt=r[10])
+            if not (cfg.sheet_id and cfg.gsc_property):
+                raise ValueError("sheet of Search Console ontbreekt")
+            sets.append((cfg, nr))
+        except Exception as e:
+            fouten.append(f"register rij {nr}: {e}")
     return sets, fouten
+
+
+def instellingen_uit_sheet(cfg: SetConfig, google) -> SetConfig:
+    """De artifact zet pauze en GA4-keuze in de sheet zelf; die wint van het register."""
+    for m in google.metadata(cfg.sheet_id, META_SET):
+        try:
+            v = json.loads(m["metadataValue"])
+        except (KeyError, json.JSONDecodeError):
+            continue
+        if v.get("id") == cfg.id:
+            cfg.actief = v.get("actief", True) is not False
+            cfg.ga4_property = str(v.get("ga4_property") or cfg.ga4_property)
+    return cfg
 
 
 # Hulpfuncties ------------------------------------------------------------------------------
@@ -187,7 +209,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
     try:
         ws = Werksheet(google, cfg.sheet_id)
     except GoogleError as e:
-        status.sheet = f"Niet bereikbaar ({e.status}): deel de sheet met {SERVICE_ACCOUNT} als Bewerker"
+        status.sheet = f"Niet bereikbaar ({e.status}): jouw account moet de sheet kunnen bewerken"
         return status
     status.sheet = "OK"
     tabel = Tabel(ws, cfg.tab)
@@ -220,7 +242,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
         per_maand = [(n, rapporten.meet(s, e)) for n, s, e in maanden(vandaag, cfg.historie_maanden)]
         status.search_console = "OK"
     except GoogleError as e:
-        status.search_console = (f"Geen toegang: voeg {SERVICE_ACCOUNT} toe als gebruiker (Beperkt)"
+        status.search_console = ("Geen toegang: jouw account heeft geen toegang tot deze property"
                                  if e.status in (401, 403) else f"Fout {e.status}")
         schrijf_status(google, cfg, status)
         return status
@@ -233,7 +255,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
                   "12m": per_landingspagina(google, cfg.ga4_property, *v["12m"])}
             status.ga4 = "OK"
         except GoogleError as e:
-            status.ga4 = (f"Geen toegang: voeg {SERVICE_ACCOUNT} toe als Viewer"
+            status.ga4 = ("Geen toegang: jouw account heeft geen toegang tot deze GA4-property"
                           if e.status in (401, 403) else f"Fout {e.status}")
     else:
         status.ga4 = "Niet ingesteld"
@@ -334,14 +356,9 @@ def is_nieuw_werk(cfg: SetConfig, google) -> bool:
     return any(len(r) > 1 and r[1].strip() and not (r[0] or "").strip() for r in kolommen)
 
 
-REGISTER_KOP = ["Set-ID", "Klant", "Website", "Consultant", "E-mail", "Sheet", "Tabblad", "Search Console",
-                "GA4", "Actief", "Aangemaakt", "Laatste meting", "Vragen", "Actief gemeten", "Met data",
-                "Koppeling Search Console", "Koppeling GA4", "Koppeling sheet", "Melding"]
+STATUS_KOP = ["Laatste meting", "Vragen", "Actief gemeten", "Met data", "Koppeling Search Console",
+              "Koppeling GA4", "Koppeling sheet", "Melding"]
 
 
-def register_rij(cfg: SetConfig, s: Status | None) -> list:
-    s = s or Status(cfg.id)
-    return [cfg.id, cfg.klant, cfg.site, cfg.consultant, cfg.consultant_email,
-            f"https://docs.google.com/spreadsheets/d/{cfg.sheet_id}", cfg.tab, cfg.gsc_property, cfg.ga4_property,
-            "Ja" if cfg.actief else "Nee", cfg.aangemaakt, s.laatste_meting, s.vragen, s.actief, s.met_data,
-            s.search_console, s.ga4, s.sheet, s.melding]
+def status_rij(s: Status) -> list:
+    return [s.laatste_meting, s.vragen, s.actief, s.met_data, s.search_console, s.ga4, s.sheet, s.melding]

@@ -120,17 +120,24 @@ def test_nieuwe_actie_voegt_regel_toe_aan_historie():
     assert h.split("\n")[0].startswith("2026-11-01") and len(h.split("\n")) == 2
 
 
-def test_sets_vinden_en_nieuw_werk():
-    meta = {"S": [{"metadataKey": "vraagmonitor.set", "metadataValue": json.dumps(
-        {"id": "fsxl", "klant": "FishStoreXL", "site": SITE, "gsc_property": SITE + "/", "onbekend": 1})}]}
-    g = FakeGoogle(gsc(), sheet(import_rijen=[["Welke hengel voor snoek?", "", ""]]), ga(), meta)
-    sets, fouten = vind_sets(g)
-    assert [s.id for s in sets] == ["fsxl"] and sets[0].sheet_id == "S" and not fouten
-    assert is_nieuw_werk(sets[0], g)
-    draai_set(sets[0], g, VANDAAG)
-    assert not is_nieuw_werk(sets[0], g)
+def test_sets_uit_register_en_pauze_uit_sheet():
+    from vraagmonitor.monitor import instellingen_uit_sheet
+    reg = {"Sets": [["Set-ID"], ["fsxl", "FishStoreXL", SITE, "Finn", "finn@folloagency.com",
+                                 "https://docs.google.com/spreadsheets/d/S/edit", "Vraag-monitor", SITE + "/", "123", "Ja", "x"],
+                    ["kapot", "Zonder sheet"]]}
+    g = FakeGoogle(gsc(), {"R": reg, **sheet(import_rijen=[["Welke hengel voor snoek?", "", ""]])}, ga())
+    sets, fouten = vind_sets(g, "R")
+    assert [s.id for s, _ in sets] == ["fsxl"] and sets[0][1] == 2 and len(fouten) == 1
+    cfg = sets[0][0]
+    assert cfg.sheet_id == "S" and cfg.consultant_email == "finn@folloagency.com" and cfg.actief
+    assert is_nieuw_werk(cfg, g)
+    draai_set(cfg, g, VANDAAG)
+    assert not is_nieuw_werk(cfg, g)
     g.sheets["S"]["Vraag-monitor"].append(["", "Nieuwe vraag zonder id?"])
-    assert is_nieuw_werk(sets[0], g)
+    assert is_nieuw_werk(cfg, g)
+    g.meta["S"] = [{"metadataKey": "vraagmonitor.set", "metadataValue": json.dumps({"id": "fsxl", "actief": False, "ga4_property": "999"})}]
+    cfg = instellingen_uit_sheet(cfg, g)
+    assert not cfg.actief and cfg.ga4_property == "999"
 
 
 def test_geen_toegang_search_console_wordt_gemeld():

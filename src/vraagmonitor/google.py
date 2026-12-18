@@ -1,4 +1,4 @@
-"""Dunne laag over de gratis Google-API's: Search Console, Sheets, Drive (alleen lijst) en GA4.
+"""Dunne laag over de gratis Google-API's: Search Console, Sheets en GA4.
 
 Eén Follo service account. De klant voegt dat adres één keer toe in Search Console (en
 GA4), de artifact deelt de sheet ermee. In GitHub Actions logt de monitor sleutelloos in
@@ -15,8 +15,8 @@ from urllib.parse import quote
 SCOPES = [
     "https://www.googleapis.com/auth/webmasters.readonly",
     "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive.metadata.readonly",
     "https://www.googleapis.com/auth/analytics.readonly",
+    "https://www.googleapis.com/auth/cloud-platform",  # alleen voor de kluis (Secret Manager)
 ]
 SHEETS = "https://sheets.googleapis.com/v4/spreadsheets"
 
@@ -58,21 +58,6 @@ class GoogleClient:
                 raise GoogleError(r.status_code, r.text[:300])
             return r.json() if r.content else {}
         raise GoogleError(0, "onbereikbaar")
-
-    # Drive: welke sheets zijn met het service account gedeeld?
-    def gedeelde_sheets(self) -> list[dict]:
-        out, token = [], None
-        while True:
-            params = {"q": "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
-                      "fields": "nextPageToken,files(id,name)", "pageSize": 1000,
-                      "includeItemsFromAllDrives": "true", "supportsAllDrives": "true"}
-            if token:
-                params["pageToken"] = token
-            r = self._call("GET", "https://www.googleapis.com/drive/v3/files", params=params)
-            out += r.get("files", [])
-            token = r.get("nextPageToken")
-            if not token:
-                return out
 
     # Search Console
     def search_analytics(self, site: str, body: dict) -> list[dict]:

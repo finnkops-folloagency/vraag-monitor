@@ -1,6 +1,6 @@
 """Opdrachtregel.
 
-  vraagmonitor sets                    toon alle sets die met het service account zijn gedeeld
+  vraagmonitor sets                    toon alle sets uit het register
   vraagmonitor run-alle                meet alle actieve sets en werk het register bij
   vraagmonitor run-alle --alleen-nieuw alleen sets met nieuw werk (nieuwe set, nieuwe vragen)
   vraagmonitor run <set-id>            meet één set
@@ -19,8 +19,8 @@ from pathlib import Path
 import yaml
 
 from vraagmonitor.google import GoogleClient
-from vraagmonitor.monitor import REGISTER_KOP, Status, draai_set, is_nieuw_werk, register_rij, vind_sets
-from vraagmonitor.sheet import kolom
+from vraagmonitor.kluis import Kluis
+from vraagmonitor.monitor import Status, draai_set, instellingen_uit_sheet, is_nieuw_werk, status_rij, vind_sets
 
 SCHRIJF = {"sheets_put", "sheets_put_many", "sheets_clear", "sheets_batch_update"}
 
@@ -70,55 +70,54 @@ def main(argv: list[str] | None = None) -> int:
         print("Installatie compleet")
         return 0
 
-    g = GoogleClient.from_env()
-    if not g:
+    sa = GoogleClient.from_env()
+    if not sa:
         raise SystemExit("Geen toegang tot Google: zie README, Installatie")
-    sets, fouten = vind_sets(g)
+    inst = installatie()
+    reg = inst.get("register_id")
+    sets, fouten = vind_sets(sa, reg)
     for f in fouten:
         print(f"::warning::{f}")
 
     if args.cmd == "sets":
-        for s in sets:
-            print(f"{s.id:32} {s.klant:25} {s.site:35} {'actief' if s.actief else 'uit'}")
+        for s, _ in sets:
+            print(f"{s.id:32} {s.klant:22} {s.consultant_email:34} {'actief' if s.actief else 'uit'}")
         print(f"{len(sets)} set(s)")
         return 0
 
-    werk = DroogGoogle(g) if args.droog else g
+    kluis = Kluis(sa, inst.get("gcp_project", "follo-planner"))
     if args.cmd == "run":
-        kies = [s for s in sets if s.id == args.set]
-        if not kies:
-            raise SystemExit(f"Set '{args.set}' niet gevonden. Is de sheet gedeeld met het service account?")
-        print(draai_set(kies[0], werk).samenvatting())
-        return 0
-
-    statussen: dict[str, Status] = {}
-    mislukt = 0
-    for s in sets:
-        if not s.actief:
-            continue
+        sets = [x for x in sets if x[0].id == args.set]
+        if not sets:
+            raise SystemExit(f"Set '{args.set}' staat niet in het register.")
+    mislukt = gemeten = 0
+    for s, rij in sets:
+        st = Status(s.id)
         try:
-            if args.alleen_nieuw and not is_nieuw_werk(s, g):
-                continue
-            st = draai_set(s, werk)
-            statussen[s.id] = st
+            g = kluis.consultant(s.consultant_email)
+            if not g:
+                st.melding = "Niet gekoppeld: klik in de artifact op Activeer met mijn Google-account"
+            else:
+                s = instellingen_uit_sheet(s, g)
+                if not s.actief:
+                    st.melding = "Gepauzeerd"
+                elif args.cmd == "run-alle" and args.alleen_nieuw and not is_nieuw_werk(s, g):
+                    continue
+                else:
+                    st = draai_set(s, DroogGoogle(g) if args.droog else g)
+                    gemeten += 1
             print(st.samenvatting())
         except Exception as e:  # één set mag de rest niet stoppen
             mislukt += 1
-            statussen[s.id] = Status(s.id, melding=f"Run mislukt: {str(e)[:150]}")
+            st.melding = f"Run mislukt: {str(e)[:150]}"
             print(f"::error::{s.id}: {e}")
             traceback.print_exc()
-
-    reg = installatie().get("register_id")
-    if reg and statussen and not args.droog:
-        try:
-            oud = {r[0]: r for r in g.sheets_get(reg, "Sets!A2:S") if r}
-            rijen = [register_rij(s, statussen.get(s.id)) if s.id in statussen else
-                     (oud.get(s.id) or register_rij(s, None)) for s in sets]
-            g.sheets_clear(reg, "Sets!A2:S")
-            g.sheets_put(reg, f"Sets!A1:{kolom(len(REGISTER_KOP))}{len(rijen) + 1}", [REGISTER_KOP] + rijen)
-        except Exception as e:
-            print(f"::warning::register niet bijgewerkt: {e}")
-    return 1 if mislukt and mislukt == len(statussen) else 0
+        if not args.droog:
+            try:
+                sa.sheets_put(reg, f"Sets!L{rij}:S{rij}", [status_rij(st)])
+            except Exception as e:
+                print(f"::warning::register niet bijgewerkt voor {s.id}: {e}")
+    return 1 if mislukt and not gemeten else 0
 
 
 if __name__ == "__main__":
