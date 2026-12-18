@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vraag-monitor instellen</title>
+<meta name="claude:search" content="Instelpagina voor de Follo vraag-monitor. Een consultant kiest een website, plakt de link van de klantsheet en sleept een bestand met zoekvragen erin; daarna meet de monitor elke nacht per vraag hoe de klant presteert in Google. Paarse Follo-stijl met een overzicht van eigen vragensets en hun status.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700&family=DM+Serif+Text&family=Inter:wght@300;400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--deep:#1E0032;--purple:#3B0F96;--bright:#784DFF;--soft:light-dark(#F2EEFF,#2a1145);
+--bg:light-dark(#F5F4F8,#140022);--card:light-dark(#fff,#1E0032);--ink:light-dark(#0b0610,#f4f0ff);--muted:light-dark(#4B4753,#bfb6d6);
+--line:light-dark(#E6E4EC,#3a2556);--field:light-dark(#fff,#2a1145);--ok:light-dark(#0f7a55,#6fe3b8);--okbg:light-dark(#e6f7f0,#123d30);
+--warn:light-dark(#8a3b00,#ffb98a);--warnbg:light-dark(#fff1e6,#43230f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.55 Inter,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1{font:400 clamp(32px,4.4vw,48px)/1.06 "DM Serif Text",Georgia,serif;margin:0 0 14px;letter-spacing:-.02em;text-wrap:balance}
+h2{font:700 20px/1.2 Archivo,sans-serif;margin:2px 0 4px}
+.hl{color:var(--bright)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--deep);color:#fff;padding:clamp(28px,4vw,52px) max(5vw,16px) 64px}
+.top{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,52px);align-items:center}
+.brand{display:flex;align-items:center;gap:10px;font:400 13px/1 Archivo,sans-serif;letter-spacing:.04em;color:var(--bright);margin-bottom:20px}
+.brand svg{width:20px;height:24px}
+.lead{font-size:17px;color:#d9d0f0;max-width:32em;margin:0}
+.pv{background:#fff;color:#0b0610;border-radius:24px;padding:16px 18px;box-shadow:0 12px 48px rgba(59,15,150,.35);font-size:13px}
+.pv .h{display:flex;justify-content:space-between;font:700 13px Archivo,sans-serif;color:#3B0F96;margin-bottom:6px}
+.pv small{font:300 11px Inter,sans-serif;color:#8B8794}
+.pr{display:grid;grid-template-columns:minmax(0,1.6fr) 104px 58px;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #E6E4EC}
+.pr b{font-weight:600}.pr span:last-child{text-align:right;font-weight:600}
+.sg{font:700 11px Archivo,sans-serif;border-radius:999px;padding:4px 8px;text-align:center}
+.d{background:#F4CCCC;color:#990000}.s{background:#D9EAD3;color:#274E13}.k{background:#FCE5CD;color:#783F04}
+.neg{color:#990000}.pos{color:#274E13}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <div class="top">
+    <div>
+      <div class="brand"><svg viewBox="40 40 185 240" aria-hidden="true"><g fill="#fff"><rect x="106.1" y="159.16" width="53.05" height="53.05"/><path d="M53.05,265.26h53.05v-53.05c-29.3,0-53.05,23.75-53.05,53.05Z"/><path d="M53.05,132.63c0,14.65,11.88,26.53,26.53,26.53h26.53v-53.05h-26.53c-14.65,0-26.53,11.88-26.53,26.53Z"/><path d="M106.1,53.05v53.05h52.92c29.3,0,53.05-23.75,53.05-53.05h-105.97Z"/></g></svg>Vraag-monitor</div>
+      <h1>Elke vraag <span class="hl">gemeten</span>, zonder giswerk.</h1>
+      <p class="lead">Kies de website, plak de klantsheet en sleep je vragen erin. Daarna meet de monitor elke nacht per vraag vertoningen, kliks, positie, rankende pagina's en omzet, in één tabblad.</p>
+    </div>
+    <div class="pv" aria-label="Voorbeeld van het tabblad Vraag-monitor">
+      <div class="h">Tabblad Vraag-monitor <small>voorbeeld</small></div>
+      <div class="pr"><b>Welke hengel voor snoek?</b><span class="sg d">Daler</span><span class="neg">−45%</span></div>
+      <div class="pr"><b>Wat is een goede bellyboat?</b><span class="sg k">Kannibalisatie</span><span>2 URL's</span></div>
+      <div class="pr"><b>Welke lijn voor baars?</b><span class="sg s">Stijger</span><span class="pos">+62%</span></div>
+    </div>
+  </div>
+</header>
+
+<style>
+.tabs{display:flex;gap:8px;max-width:1100px;margin:-26px auto 0;padding:0 max(5vw,16px)}
+.tabs button{font:700 14px Archivo,sans-serif;border:0;border-radius:999px;padding:12px 20px;min-height:48px;cursor:pointer;background:var(--card);color:var(--ink);box-shadow:0 8px 32px rgba(20,8,40,.1)}
+.tabs button[aria-selected=true]{background:var(--bright);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:24px max(5vw,16px) 64px}
+.card{background:var(--card);border-radius:24px;padding:clamp(20px,3vw,30px);box-shadow:0 1px 2px rgba(20,8,40,.04),0 8px 32px rgba(20,8,40,.06);margin-bottom:18px}
+.step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:16px}
+.num{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:400 18px "DM Serif Text",serif;background:var(--soft);color:var(--bright)}
+.step.done .num{background:var(--bright);color:#fff}
+.sub{color:var(--muted);font-size:15px;margin:0 0 14px}
+label{display:block;font:600 14px Inter,sans-serif;margin:12px 0 6px}
+input,select,textarea{width:100%;font:400 16px Inter,sans-serif;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:12px;padding:11px 14px;min-height:48px}
+textarea{min-height:140px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.drop:focus-visible{outline:3px solid color-mix(in srgb,var(--bright) 45%,transparent);outline-offset:2px;border-color:var(--bright)}
+.row2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+.btn{font:700 14px Archivo,sans-serif;border:0;border-radius:999px;padding:12px 22px;min-height:48px;cursor:pointer;background:var(--purple);color:#fff;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.big{background:var(--bright);font-size:17px;padding:16px 34px;width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.link{background:none;border:0;color:var(--bright);font:600 14px Inter,sans-serif;cursor:pointer;padding:8px 0;min-height:44px}
+.msg{font-size:14px;border-radius:12px;padding:10px 14px;margin-top:10px;background:var(--soft);color:var(--ink)}
+.msg.ok{background:var(--okbg);color:var(--ok)}.msg.warn{background:var(--warnbg);color:var(--warn)}.msg:empty{display:none}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:26px;text-align:center;cursor:pointer;background:var(--field)}
+.drop.on{border-color:var(--bright);background:var(--soft)}
+.drop b{font:700 16px Archivo,sans-serif;display:block;margin-bottom:4px}
+.drop span{color:var(--muted);font-size:14px}
+.copy{display:flex;gap:8px;align-items:center;background:var(--soft);border-radius:12px;padding:8px 8px 8px 14px;margin:10px 0}
+.copy code{flex:1;overflow-wrap:anywhere;font:600 14px Inter,sans-serif}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.prog{list-style:none;padding:0;margin:12px 0 0}.prog li{margin:6px 0;font-size:14.5px}
+.prog li::before{content:"✓ ";color:var(--ok);font-weight:700}.prog li.w::before{content:"! ";color:var(--warn)}
+.hint{font-size:13.5px;color:var(--muted);margin:8px 0 0}
+@media(max-width:640px){.row2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<nav class="tabs" role="tablist">
+  <button role="tab" id="t-new" aria-selected="true">Nieuwe vragenset</button>
+  <button role="tab" id="t-list" aria-selected="false">Mijn sets</button>
+</nav>
+
+<main>
+<div class="msg warn" id="nomcp" hidden>Open deze pagina in Claude. Zet daar de connectoren Google Sheets, Google Drive, Google Search Console en Google Analytics aan.</div>
+
+<section id="v-new">
+  <div class="card step" id="s1"><div class="num">1</div><div>
+    <h2>Website</h2><p class="sub">Kies uit de Search Console-properties waar jij toegang toe hebt.</p>
+    <select id="gsc" aria-label="Search Console-property"><option value="">Laden…</option></select>
+    <div class="msg" id="gscmsg"></div>
+    <div class="row2" id="extra" hidden>
+      <div><label for="klant">Klantnaam</label><input id="klant" autocomplete="off"></div>
+      <div><label for="ga">GA4 voor omzet <span class="hint">(optioneel)</span></label><select id="ga"><option value="">Geen GA4</option></select></div>
+    </div>
+  </div></div>
+
+  <div class="card step" id="s2"><div class="num">2</div><div>
+    <h2>Klantsheet</h2><p class="sub">Plak de link van de Google Sheet. De monitor maakt daar zelf het tabblad <b>Vraag-monitor</b> in.</p>
+    <input id="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" aria-label="Link naar de klantsheet">
+    <div class="msg" id="sheetmsg"></div>
+  </div></div>
+
+  <div class="card step" id="s3"><div class="num">3</div><div>
+    <h2>Vragen</h2><p class="sub">Een export uit Ahrefs, AlsoAsked of een PAA-tool, of je eigen lijst. Vraag en zoekvolume worden herkend.</p>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Kies een bestand met vragen"><b>Sleep je bestand hierheen of klik</b><span>CSV, TSV, Excel of TXT</span></div>
+    <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden>
+    <button type="button" class="link" id="plaklink">Of plak een lijst vragen</button>
+    <textarea id="plak" hidden placeholder="Eén vraag per regel. Zoekvolume mag erachter, gescheiden door een tab."></textarea>
+    <div class="msg" id="filemsg"></div>
+  </div></div>
+
+  <div class="card">
+    <button type="button" class="btn big" id="go" disabled>Starten</button>
+    <div class="msg" id="gomsg"></div>
+    <ul class="prog" id="prog"></ul>
+  </div>
+
+  <div class="card step" id="s4" hidden><div class="num">4</div><div>
+    <h2>Laatste stap: toegang in Search Console</h2>
+    <p class="sub">Alleen de eerste keer per klant. De monitor meet met een eigen Follo-account, nooit met dat van jou.</p>
+    <div class="copy"><code id="sa">seo-wachter@follo-planner.iam.gserviceaccount.com</code><button type="button" class="btn" id="cp">Kopieer</button></div>
+    <div class="acts"><a class="btn alt" id="l1" target="_blank" rel="noopener" href="https://search.google.com/search-console/users">Open Search Console: voeg toe als Beperkt</a>
+    <a class="btn alt" id="l2" target="_blank" rel="noopener" href="https://analytics.google.com/analytics/web/" hidden>Open GA4: voeg toe als Viewer</a></div>
+    <p class="hint">Staat dit adres er al (bijvoorbeeld via de SEO-wachter)? Dan hoef je niets te doen. Onder Mijn sets zie je binnen het uur of alles werkt.</p>
+  </div></div>
+</section>
+
+<style>
+.list{display:grid;gap:14px}
+.set{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) auto;gap:16px;align-items:center}
+.set h3{font:700 17px Archivo,sans-serif;margin:0}.set .site{color:var(--muted);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 12px Inter,sans-serif;border-radius:999px;padding:4px 10px;background:var(--soft)}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}
+.nums{display:flex;gap:18px;font-size:13px;color:var(--muted);margin-top:8px}.nums b{font:400 22px "DM Serif Text",serif;color:var(--ink);display:block}
+.sacts{display:flex;flex-direction:column;gap:8px}
+.empty{text-align:center;color:var(--muted)}
+@media(max-width:800px){.set{grid-template-columns:minmax(0,1fr)}.sacts{flex-direction:row;flex-wrap:wrap}}
+</style>
+<section id="v-list" hidden>
+  <div class="msg" id="listmsg"></div>
+  <div class="list" id="list"><div class="card empty">Laden…</div></div>
+  <input type="file" id="addfile" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden>
+</section>
+</main>
+
+<script>
+{
+const SA = "seo-wachter@follo-planner.iam.gserviceaccount.com";
+const TAB = "Vraag-monitor", IMPORT = TAB + " import";
+const S = {sheets: "Google Sheets", drive: "Google Drive", gsc: "Google Search Console - MCP", ga: "Google Analytics - MCP"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const pay = r => { const p = r && r.payload; return p && p.content && !Array.isArray(p.content) ? p.content : p; };
+const parseMaybe = v => { if (typeof v !== "string") return v; try { return JSON.parse(v); } catch { return v; } };
+let mcp = null, db = null, uid = "", me = {}, gaProps = [], gscProps = [], sets = [];
+const st = {sheetId: "", title: "", tabs: [], meta: [], vragen: [], bron: ""};
+
+function errText(e) {
+  const s = e && e.server ? e.server : "deze koppeling";
+  switch (e && e.code) {
+    case "server_not_connected": return `Zet ${s} aan in claude.ai, Instellingen, Connectoren.`;
+    case "needs_reauth": return `Verbind ${s} opnieuw in claude.ai, Instellingen, Connectoren.`;
+    case "selection_required": return `Kies welke ${s}-koppeling deze pagina mag gebruiken.`;
+    case "not_in_manifest": case "approval_required": case "consent_required": return `Geef deze pagina toestemming voor ${s} en probeer het opnieuw.`;
+    case "blocked_by_policy": return `${s} is voor jouw account geblokkeerd door de beheerder.`;
+    case "tool_error": return /403|permission|PERMISSION/i.test(e.message || "") ? "Je hebt geen toegang tot deze sheet. Vraag de eigenaar om je als Bewerker toe te voegen." : (e.message || "De koppeling gaf een fout.").slice(0, 200);
+    default: return `${s} reageert nu niet. Probeer het zo opnieuw.`;
+  }
+}
+function say(id, text, kind) { const el = $(id); el.textContent = text || ""; el.className = "msg" + (kind ? " " + kind : ""); }
+const call = async (server, tool, input) => pay(await mcp.callTool(server, tool, input));
+const host = u => { try { return new URL(/^https?:/.test(u) ? u : "https://" + String(u).replace(/^sc-domain:/, "")).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const slug = s => s.toLowerCase().normalize("NFKD").replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "set";
+const naam = h => { const b = h.split(".")[0] || h; return b.charAt(0).toUpperCase() + b.slice(1); };
+const nu = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const STOP = new Set(["de", "het", "een", "t", "je", "u", "ik", "mijn", "te", "er", "the", "a", "an"]);
+const sleutel = q => [...new Set(q.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(w => w && !STOP.has(w)))].sort().join(" ");
+function done(id, yes) { $(id).classList.toggle("done", !!yes); check(); }
+function check() { $("go").disabled = !($("gsc").value && st.sheetId && st.vragen.length && mcp); }
+
+// 1. Website ---------------------------------------------------------------------------------
+async function loadSources() {
+  try {
+    const p = await call(S.gsc, "list_properties", {});
+    gscProps = (p.properties || p || []).map(x => x.site_url || x.siteUrl || x).filter(x => typeof x === "string")
+      .sort((a, b) => host(a).localeCompare(host(b)));
+    $("gsc").innerHTML = `<option value="">Kies een website</option>` + gscProps.map(p => `<option value="${esc(p)}">${esc(host(p))}${p.startsWith("sc-domain:") ? " (domein)" : ""}</option>`).join("");
+    say("gscmsg", gscProps.length ? "" : "Je hebt nog geen toegang tot Search Console-properties.", gscProps.length ? "" : "warn");
+  } catch (e) { $("gsc").innerHTML = `<option value="">Niet beschikbaar</option>`; say("gscmsg", errText(e), "warn"); }
+  try {
+    const r = await mcp.callTool(S.ga, "get_account_summaries", {});
+    const seeds = [r && r.payload, r && r.structuredContent, ...((r && r.content) || []).map(b => b && b.text)].map(parseMaybe);
+    const isAcc = a => a && typeof a === "object" && (a.property_summaries || a.propertySummaries);
+    const walk = (v, d) => { v = parseMaybe(v); if (!v || typeof v !== "object" || d > 4) return null;
+      if (Array.isArray(v)) { if (v.some(isAcc)) return v.filter(isAcc); for (const x of v) { const f = walk(x, d + 1); if (f) return f; } return null; }
+      if (isAcc(v)) return [v]; for (const x of Object.values(v)) { const f = walk(x, d + 1); if (f) return f; } return null; };
+    let acc = []; for (const s of seeds) { const f = walk(s, 0); if (f) { acc = f; break; } }
+    gaProps = acc.flatMap(a => (a.property_summaries || a.propertySummaries || []).map(x => ({
+      id: String(x.property || "").replace("properties/", ""), name: x.display_name || x.displayName || x.property,
+      account: a.display_name || a.displayName || "", acct: String(a.account || a.name || "").replace(/^(accountSummaries|accounts)\//, "")}))).filter(p => p.id);
+  } catch { gaProps = []; }
+}
+function onSite() {
+  const g = $("gsc").value, h = host(g);
+  $("extra").hidden = !g;
+  if (!g) return done("s1", false);
+  if (!$("klant").dataset.edited) $("klant").value = naam(h);
+  const kern = h.split(".")[0];
+  $("ga").innerHTML = `<option value="">Geen GA4</option>` + gaProps.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.account)})</option>`).join("");
+  const best = gaProps.find(p => (p.name + " " + p.account).toLowerCase().includes(kern));
+  $("ga").value = best ? best.id : "";
+  $("l1").href = "https://search.google.com/search-console/users?resource_id=" + encodeURIComponent(g);
+  done("s1", true);
+}
+
+// 2. Sheet ------------------------------------------------------------------------------------
+async function checkSheet() {
+  st.sheetId = ""; done("s2", false);
+  const id = ($("url").value.match(/\/spreadsheets\/d\/([\w-]+)/) || [])[1];
+  if (!$("url").value.trim()) return say("sheetmsg", "");
+  if (!id) return say("sheetmsg", "Dit is geen link naar een Google Sheet.", "warn");
+  say("sheetmsg", "Controleren…");
+  try {
+    const p = await call(S.sheets, "get_spreadsheet", {spreadsheetId: id, fields: ["properties.title", "sheets.properties.title", "developerMetadata"]});
+    st.sheetId = id; st.title = p.properties?.title || "sheet";
+    st.tabs = (p.sheets || []).map(s => s.properties.title);
+    st.meta = (p.developerMetadata || []).filter(m => m.metadataKey === "vraagmonitor.set");
+    const bestaand = st.meta.map(m => parseMaybe(m.metadataValue)).find(v => v && v.tab === TAB);
+    say("sheetmsg", bestaand ? `"${st.title}" heeft al een vraagset (${bestaand.klant}). Je vragen worden toegevoegd.` : `Gereed: "${st.title}".`, "ok");
+    done("s2", true);
+  } catch (e) { say("sheetmsg", errText(e), "warn"); }
+}
+
+// 3. Vragen -----------------------------------------------------------------------------------
+const VRAAG = ["paa_question", "paa question", "question", "questions", "vraag", "vragen", "keyword", "zoekwoord", "zoekterm", "query", "term", "search term"];
+const VOLUME = ["zoekvolume", "volume", "search volume", "search_volume", "avg. monthly searches", "sv", "reach"];
+function decode(buf) {
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder("utf-16le").decode(buf);
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder("utf-16be").decode(buf);
+  return new TextDecoder("utf-8").decode(buf).replace(/^\uFEFF/, "");
+}
+function csvRows(text) {
+  const first = text.split(/\r?\n/, 1)[0];
+  const sep = ["\t", ";", ","].map(s => [s, first.split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"') q = true; else if (c === sep) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+function uitRijen(rows) {
+  if (!rows.length) return {lijst: []};
+  const kop = rows[0].map(c => c.trim().toLowerCase());
+  const lijktVraag = v => /\s/.test(String(v || "").trim()) && /\p{L}/u.test(v || "");
+  let qi = VRAAG.map(n => kop.indexOf(n)).find(i => i >= 0);
+  const vi = VOLUME.map(n => kop.indexOf(n)).find(i => i >= 0);
+  let begin = 1;
+  if (qi === undefined) {
+    // geen herkende kop: neem de kolom die het vaakst op een vraag lijkt
+    const proef = rows.slice(0, 20), breed = Math.max(...proef.map(r => r.length));
+    const score = Array.from({length: breed}, (_, j) => proef.filter(r => lijktVraag(r[j])).length);
+    qi = score.indexOf(Math.max(...score));
+    begin = lijktVraag(rows[0][qi]) && vi === undefined ? 0 : 1;
+  }
+  const gezien = new Set(), lijst = [];
+  let dubbel = 0;
+  for (const r of rows.slice(begin)) {
+    const v = String(r[qi] || "").trim(), k = sleutel(v);
+    if (!k) continue;
+    if (gezien.has(k)) { dubbel++; continue; }
+    gezien.add(k);
+    const vol = vi !== undefined ? String(r[vi] || "").replace(/[^\d]/g, "") : "";
+    lijst.push([v, vol ? Number(vol) : ""]);
+  }
+  return {lijst, dubbel, kol: begin ? rows[0][qi] : "kolom " + (qi + 1), volkol: vi !== undefined ? rows[0][vi] : ""};
+}
+async function leesBestand(f) {
+  const buf = await f.arrayBuffer();
+  if (/\.xlsx?$/i.test(f.name)) {
+    if (!window.XLSX) await new Promise((ok, nee) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = ok; s.onerror = nee; document.head.appendChild(s); });
+    const wb = XLSX.read(buf, {type: "array"});
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: false}).map(r => r.map(c => String(c ?? ""))).filter(r => r.some(c => c.trim()));
+  }
+  return csvRows(decode(buf));
+}
+async function bestand(f, doel) {
+  try {
+    const res = uitRijen(await leesBestand(f));
+    if (!res.lijst.length) throw new Error("leeg");
+    const vandaag = new Date().toLocaleDateString("nl-NL");
+    if (doel) return {...res, bron: `${f.name} (${vandaag})`};
+    st.vragen = res.lijst; st.bron = `${f.name} (${vandaag})`;
+    say("filemsg", `${res.lijst.length.toLocaleString("nl-NL")} vragen uit kolom "${res.kol}"` + (res.volkol ? `, zoekvolume uit "${res.volkol}"` : ", zonder zoekvolume") + (res.dubbel ? `. ${res.dubbel} dubbele weggelaten.` : "."), "ok");
+    done("s3", true);
+  } catch { if (doel) return null; st.vragen = []; say("filemsg", "Geen vragen gevonden in dit bestand. Probeer een CSV of plak de lijst.", "warn"); done("s3", false); }
+}
+function plak() {
+  const rows = $("plak").value.split(/\r?\n/).map(l => l.split("\t")).filter(r => r[0].trim());
+  const res = uitRijen([["vraag", "zoekvolume"], ...rows]);
+  st.vragen = res.lijst; st.bron = `Geplakte lijst (${new Date().toLocaleDateString("nl-NL")})`;
+  say("filemsg", res.lijst.length ? `${res.lijst.length.toLocaleString("nl-NL")} vragen.` : "", "ok");
+  done("s3", res.lijst.length > 0);
+}
+
+// Wegschrijven --------------------------------------------------------------------------------
+async function schrijfImport(sheetId, vragen, bron, tabs) {
+  if (!tabs.includes(IMPORT)) {
+    await call(S.sheets, "update_spreadsheet", {spreadsheetId: sheetId, requests: [{addSheet: {properties: {title: IMPORT}}}]});
+    await call(S.sheets, "update_values", {spreadsheetId: sheetId, range: `'${IMPORT}'!A1:C1`, values: [["Vraag", "Zoekvolume", "Bron"]]});
+  }
+  for (let i = 0; i < vragen.length; i += 1500) {
+    await call(S.sheets, "append_values", {spreadsheetId: sheetId, range: `'${IMPORT}'!A1`, values: vragen.slice(i, i + 1500).map(([v, n]) => [v, n, bron])});
+  }
+}
+async function start() {
+  const btn = $("go"); btn.disabled = true; $("prog").innerHTML = ""; say("gomsg", "");
+  const step = (t, w) => { const li = document.createElement("li"); li.textContent = t; if (w) li.className = "w"; $("prog").appendChild(li); };
+  const g = $("gsc").value, h = host(g), klant = $("klant").value.trim() || naam(h);
+  let cfg = st.meta.map(m => parseMaybe(m.metadataValue)).find(v => v && v.tab === TAB);
+  try {
+    try { await call(S.drive, "share_file", {fileId: st.sheetId, emailAddress: SA, role: "writer"}); step("Sheet gedeeld met de monitor"); }
+    catch (e) { step(`Delen lukte niet: deel de sheet zelf als Bewerker met ${SA}`, true); }
+    if (!cfg) {
+      cfg = {id: `${slug(h)}-${Date.now().toString(36).slice(-4)}`, klant, site: "https://" + (g.startsWith("sc-domain:") ? "www." + h : new URL(g).hostname),
+        gsc_property: g, ga4_property: $("ga").value, tab: TAB, consultant: me.name || "", consultant_email: me.email || "", actief: true, aangemaakt: nu()};
+      await call(S.sheets, "update_spreadsheet", {spreadsheetId: st.sheetId, requests: [{createDeveloperMetadata: {developerMetadata: {
+        metadataKey: "vraagmonitor.set", metadataValue: JSON.stringify(cfg), location: {spreadsheet: true}, visibility: "DOCUMENT"}}}]});
+      step("Vragenset aangemeld");
+    }
+    await schrijfImport(st.sheetId, st.vragen, st.bron, st.tabs);
+    step(`${st.vragen.length.toLocaleString("nl-NL")} vragen klaargezet`);
+    await bewaar({id: cfg.id, sheetId: st.sheetId, klant: cfg.klant, site: cfg.site, gsc: cfg.gsc_property, ga4: cfg.ga4_property || ""});
+    say("gomsg", `Klaar. Binnen het uur (op werkdagen) staat het tabblad Vraag-monitor in "${st.title}", gevuld met metingen.`, "ok");
+    const ga = gaProps.find(p => p.id === cfg.ga4_property);
+    $("l2").hidden = !ga; if (ga) $("l2").href = `https://analytics.google.com/analytics/web/#/a${ga.acct}p${ga.id}/admin/suitepermissions`;
+    $("s4").hidden = false; $("s4").scrollIntoView({behavior: "smooth", block: "start"});
+    st.vragen = []; $("url").value = ""; $("plak").value = ""; say("filemsg", ""); say("sheetmsg", ""); st.sheetId = ""; done("s2", false); done("s3", false);
+  } catch (e) { say("gomsg", "Er ging iets mis: " + errText(e), "warn"); btn.disabled = false; }
+}
+
+// Mijn sets -----------------------------------------------------------------------------------
+async function bewaar(s) {
+  if (!db || !uid) return;
+  try { await db.doc(`data/users/${uid}/sets/${s.id}`).set({...s, bijgewerkt: nu()}); } catch {}
+}
+function chip(label, v) {
+  if (!v) return `<span class="chip">${esc(label)}: wordt getest</span>`;
+  const ok = v === "OK";
+  return `<span class="chip ${ok ? "ok" : v === "Niet ingesteld" ? "" : "warn"}" title="${esc(v)}">${esc(label)}: ${esc(ok ? "OK" : v)}</span>`;
+}
+async function laadSets() {
+  if (!db || !uid) { $("list").innerHTML = `<div class="card empty">Open deze pagina in Claude om je sets te zien.</div>`; return; }
+  const timer = setTimeout(() => say("listmsg", "Je sets laden duurt lang. Probeer het zo opnieuw.", "warn"), 10000);
+  try {
+    const snap = await db.collection(`data/users/${uid}/sets`).get();
+    clearTimeout(timer); say("listmsg", "");
+    sets = snap.docs.map(d => ({...d.data()}));
+    if (!sets.length) { $("list").innerHTML = `<div class="card empty">Nog geen vragensets. Start er een onder Nieuwe vragenset.</div>`; return; }
+    render();
+    for (const s of sets) {
+      try {
+        const p = await call(S.sheets, "get_spreadsheet", {spreadsheetId: s.sheetId, fields: ["developerMetadata"]});
+        const md = p.developerMetadata || [];
+        s.status = parseMaybe((md.find(m => m.metadataKey === `vraagmonitor.status.${s.id}`) || {}).metadataValue) || null;
+        const set = md.find(m => m.metadataKey === "vraagmonitor.set" && (parseMaybe(m.metadataValue) || {}).id === s.id);
+        s.metaId = set && set.metadataId; s.actief = set ? (parseMaybe(set.metadataValue) || {}).actief !== false : false; s.cfg = set && parseMaybe(set.metadataValue);
+      } catch (e) { s.fout = errText(e); }
+      render();
+    }
+  } catch (e) { clearTimeout(timer); say("listmsg", "Je sets konden niet geladen worden.", "warn"); }
+}
+const getal = n => typeof n === "number" ? n.toLocaleString("nl-NL") : "–";
+function render() {
+  $("list").innerHTML = sets.map((s, i) => {
+    const t = s.status || {};
+    const sheet = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(s.sheetId)}/edit`;
+    const chips = s.fout ? `<span class="chip warn">${esc(s.fout)}</span>` : s.actief === false ? `<span class="chip">Gepauzeerd</span>` :
+      chip("Search Console", t.search_console) + chip("GA4", t.ga4) + chip("Sheet", t.sheet);
+    return `<div class="card set"><div><h3>${esc(s.klant)}</h3><div class="site">${esc(host(s.site))}</div>
+      <div class="nums"><span><b>${esc(getal(t.actief))}</b>vragen gemeten</span><span><b>${esc(getal(t.met_data))}</b>met data</span></div></div>
+      <div><div class="chips">${chips}</div><p class="hint">${t.laatste_meting ? "Laatste meting " + esc(t.laatste_meting) : "Eerste meting volgt binnen het uur (werkdagen)"}${t.melding ? " · " + esc(t.melding) : ""}</p></div>
+      <div class="sacts"><a class="btn" href="${sheet}" target="_blank" rel="noopener">Open sheet</a>
+      <button type="button" class="btn alt" data-add="${i}">Vragen toevoegen</button>
+      ${s.metaId ? `<button type="button" class="btn alt" data-pause="${i}">${s.actief === false ? "Hervatten" : "Pauzeren"}</button>` : ""}</div></div>`;
+  }).join("");
+}
+let doelSet = null;
+async function voegToe(f) {
+  const s = sets[doelSet]; if (!s) return;
+  say("listmsg", "Vragen lezen…");
+  const res = await bestand(f, true);
+  if (!res) return say("listmsg", "Geen vragen gevonden in dit bestand.", "warn");
+  try {
+    const p = await call(S.sheets, "get_spreadsheet", {spreadsheetId: s.sheetId, fields: ["sheets.properties.title"]});
+    await schrijfImport(s.sheetId, res.lijst, res.bron, (p.sheets || []).map(x => x.properties.title));
+    say("listmsg", `${res.lijst.length.toLocaleString("nl-NL")} vragen klaargezet voor ${s.klant}. Binnen het uur staan ze in de sheet; dubbele vragen worden overgeslagen.`, "ok");
+  } catch (e) { say("listmsg", errText(e), "warn"); }
+}
+async function pauze(i) {
+  const s = sets[i]; if (!s || !s.cfg) return;
+  const cfg = {...s.cfg, actief: s.actief === false};
+  try {
+    await call(S.sheets, "update_spreadsheet", {spreadsheetId: s.sheetId, requests: [
+      {deleteDeveloperMetadata: {dataFilter: {developerMetadataLookup: {metadataId: s.metaId}}}},
+      {createDeveloperMetadata: {developerMetadata: {metadataKey: "vraagmonitor.set", metadataValue: JSON.stringify(cfg), location: {spreadsheet: true}, visibility: "DOCUMENT"}}}]});
+    await laadSets();
+  } catch (e) { say("listmsg", errText(e), "warn"); }
+}
+
+// Bediening -----------------------------------------------------------------------------------
+function tab(which) {
+  const isNew = which === "new";
+  $("t-new").setAttribute("aria-selected", isNew); $("t-list").setAttribute("aria-selected", !isNew);
+  $("v-new").hidden = !isNew; $("v-list").hidden = isNew;
+  history.replaceState(null, "", isNew ? location.pathname : "#mijn-sets");
+  if (!isNew) laadSets();
+}
+$("t-new").onclick = () => tab("new"); $("t-list").onclick = () => tab("list");
+$("gsc").onchange = onSite;
+$("klant").oninput = () => { $("klant").dataset.edited = "1"; };
+$("url").addEventListener("input", () => { clearTimeout(window._t); window._t = setTimeout(checkSheet, 400); });
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("on"); };
+drop.ondragleave = () => drop.classList.remove("on");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("on"); const f = e.dataTransfer.files[0]; if (f) bestand(f); };
+$("file").onchange = e => { const f = e.target.files[0]; if (f) bestand(f); e.target.value = ""; };
+$("plaklink").onclick = () => { $("plak").hidden = false; $("plak").focus(); };
+$("plak").oninput = plak;
+$("go").onclick = start;
+$("cp").onclick = async () => { try { await navigator.clipboard.writeText(SA); $("cp").textContent = "Gekopieerd"; setTimeout(() => $("cp").textContent = "Kopieer", 1500); } catch {} };
+$("list").onclick = e => {
+  const a = e.target.closest("[data-add]"), p = e.target.closest("[data-pause]");
+  if (a) { doelSet = +a.dataset.add; $("addfile").click(); }
+  if (p) { p.disabled = true; pauze(+p.dataset.pause); }
+};
+$("addfile").onchange = e => { const f = e.target.files[0]; if (f) voegToe(f); e.target.value = ""; };
+addEventListener("claude:export", e => e.detail.setRows("#list", sets.map(s => ({Klant: s.klant, Website: s.site, Sheet: `https://docs.google.com/spreadsheets/d/${s.sheetId}`, "Laatste meting": s.status?.laatste_meting || ""}))));
+
+(async () => {
+  if (location.hash === "#mijn-sets") tab("list");
+  const u = window.claude ? await window.claude.use("user") : null;
+  if (u) { try { uid = await u.id(); me = (await u.me()) || {}; } catch {} }
+  db = window.claude ? await window.claude.use("db") : null;
+  mcp = window.claude ? await window.claude.use("mcp") : null;
+  if (!mcp) { $("nomcp").hidden = false; return; }
+  await loadSources();
+  if (!$("v-list").hidden) laadSets();
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

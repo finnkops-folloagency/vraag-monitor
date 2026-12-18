@@ -41,7 +41,7 @@ Elke kop heeft een notitie met de definitie. De monitor schrijft nooit in paarse
 | Sets vinden, meten, status | `src/vraagmonitor/monitor.py` |
 | Het tabblad (kolommen, opmaak, lezen en schrijven) | `src/vraagmonitor/tabel.py` |
 | Search Console, GA4, signalen, koppeling vraag | `gsc.py`, `ga4.py`, `signalen.py`, `matcher.py` |
-| Artifact | `wizard/index.html` |
+| Artifact [Vraag-monitor instellen](https://claude.ai/artifact/R1ZrLev1k4F3s4DZGJx7PR) | `wizard/index.html` |
 
 ## Beheer (eenmalig)
 
