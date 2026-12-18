@@ -24,7 +24,7 @@ Vragen toevoegen kan via de artifact (*Mijn sets*, *Vragen toevoegen*) of door z
 
 Elke kop heeft een notitie met de definitie. De monitor schrijft nooit in paarse kolommen. Sorteren en filteren mag; doe dat liever niet terwijl de meting draait (06:41 en op werkdagen rond kwart over het uur).
 
-**Signalen** (één per vraag, in deze volgorde): *Geen data*, *Kannibalisatie* (2e URL ≥ 20% van de vertoningen), *Doelpagina rankt niet*, *Nieuw*, *Daler* (≤ −20% of ≥ 3 plaatsen verlies t.o.v. 12 maanden), *Stijger* (≥ +30% of ≥ 3 plaatsen winst), *Kans* (positie 4 tot 15), *Stabiel*. Daarnaast *Variant* (zelfde zoekopdrachten als een andere vraag, cijfers tellen daar) en *Gepauzeerd*. Onder 10 kliks vergelijkt de monitor vertoningen in plaats van kliks.
+**Signalen** (één per vraag, in deze volgorde): *Geen data*, *Weinig data* (overal onder 20 vertoningen), *Kannibalisatie* (2e URL ≥ 20% van de vertoningen), *Doelpagina rankt niet*, *Nieuw*, *Daler* (≤ −20% of ≥ 3 plaatsen verlies t.o.v. 12 maanden), *Stijger* (≥ +30% of ≥ 3 plaatsen winst), *Kans* (positie 4 tot 15), *Stabiel*. Daarnaast *Variant* (zelfde zoekopdrachten als een andere vraag, cijfers tellen daar) en *Gepauzeerd*. Onder 10 kliks vergelijkt de monitor vertoningen in plaats van kliks.
 
 **Acties:** vul Actiedatum, Actie en omschrijving in. De monitor meet kliks en positie in de 28 dagen ervoor en in de 28 dagen tot 90 dagen erna. Een nieuwe actie later? Overschrijf de drie velden; de vorige blijft met zijn effect in *Actiehistorie*.
 

@@ -38,7 +38,7 @@ KOLOMMEN: list[Kolom] = [
     Kolom("Actiedatum", True, 100, "dd-mm-yyyy", "Datum waarop de laatste actie voor deze vraag live ging."),
     Kolom("Actie", True, 160, "", "Type actie."),
     Kolom("Actie omschrijving", True, 260, "", "Wat er precies is aangepast."),
-    Kolom("Signaal", False, 150, "", "Daler, Stijger, Kannibalisatie, Doelpagina rankt niet, Kans, Nieuw, Variant, Stabiel of Geen data."),
+    Kolom("Signaal", False, 150, "", "Daler, Stijger, Kannibalisatie, Doelpagina rankt niet, Kans, Nieuw, Stabiel, Weinig data, Geen data, Variant of Gepauzeerd."),
     Kolom("Toelichting", False, 320, "", "Waarom dit signaal, in cijfers."),
     Kolom("Vertoningen 28d", False, 100, "#,##0", "Search Console, laatste 28 dagen met data."),
     Kolom("Vertoningen Δ% 3m", False, 95, PCT, "Ten opzichte van dezelfde 28 dagen 3 maanden eerder."),

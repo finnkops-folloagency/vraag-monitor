@@ -17,8 +17,11 @@ def _fmt(x) -> str:
 def bepaal(cfg: SetConfig, m: dict[str, Meting | None], doelpagina: str, aandelen: list[tuple[str, float]]) -> tuple[str, str]:
     nu, j = m.get("nu"), m.get("12m")
     vn, vj = (nu.vertoningen if nu else 0), (j.vertoningen if j else 0)
-    if vn == 0 and vj == 0:
-        return "Geen data", "Geen vertoningen in Search Console, nu en 12 maanden geleden."
+    alle = [x.vertoningen if x else 0 for x in m.values()]
+    if not any(alle):
+        return "Geen data", "Geen vertoningen in Search Console, nu en 3, 6 en 12 maanden geleden."
+    if max(alle) < cfg.min_vertoningen:
+        return "Weinig data", f"Hoogstens {max(alle)} vertoningen per 28 dagen: te weinig om iets over te zeggen."
     if len(aandelen) >= 2 and aandelen[1][1] >= cfg.kannibalisatie and vn >= cfg.min_vertoningen:
         return "Kannibalisatie", f"{aandelen[0][0]} {round(aandelen[0][1] * 100)}% en {aandelen[1][0]} {round(aandelen[1][1] * 100)}% van de vertoningen."
     top = aandelen[0][0] if aandelen else ""
