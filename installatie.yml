@@ -2,3 +2,5 @@
 # Geen geheimen: GitHub logt zonder opgeslagen sleutel in bij Google (Workload Identity Federation).
 service_account_email: "seo-wachter@follo-planner.iam.gserviceaccount.com"
 workload_identity_provider: "projects/631039866491/locations/global/workloadIdentityPools/github/providers/vraag-monitor"
+# Overzicht van alle sets, alleen door de monitor geschreven (Finn is eigenaar).
+register_id: "1RW1qLffLzqpnv3jnxk9fRbmYb_spX8vykma8k1BNM34"

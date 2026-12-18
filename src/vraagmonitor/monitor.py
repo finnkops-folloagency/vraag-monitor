@@ -1,215 +1,346 @@
-"""Eén nachtelijke run voor één vragenset.
+"""Eén run voor één set, en het vinden van alle sets.
 
-1. Vragen lezen uit het tabblad vragen (status Gepauzeerd telt niet mee).
-2. Search Console: de laatste 28 dagen en dezelfde 28 dagen 3, 6 en 12 maanden eerder.
-3. Tabblad data volledig verversen (één rij per vraag).
-4. Tabblad historie: per vraag per kalendermaand, zo ver terug als Search Console gaat.
-5. Tabblad acties: lege meetcellen invullen (voor de actie en 90 dagen erna).
+Per set:
+1. Tabblad klaarzetten (aanmaken en opmaken als het nieuw is).
+2. Nieuwe vragen uit het tabblad '<tab> import' overnemen, ontdubbelen, Vraag-ID geven.
+3. Search Console: laatste 28 dagen en dezelfde 28 dagen 3, 6 en 12 maanden eerder,
+   plus volledige maanden voor de trend.
+4. GA4 (als ingesteld): organische sessies en omzet van de Top-URL.
+5. Actie per vraag meten (voor en 90 dagen na) en de actiehistorie bijwerken.
+6. Alle grijze kolommen schrijven en de status in de sheet zetten.
 """
 
 from __future__ import annotations
 
+import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 
-from vraagmonitor.config import SetConfig
+from vraagmonitor.config import META_SET, META_STATUS, SetConfig, uit_metadata
+from vraagmonitor.ga4 import per_landingspagina
+from vraagmonitor.google import GoogleError
 from vraagmonitor.gsc import VENSTER, Meting, Rapporten, laatste_dag, maanden, pad, vensters
-from vraagmonitor.matcher import Matcher, query_regex
-from vraagmonitor.sheet import Werksheet, datum_serieel, kolom, kop_index
+from vraagmonitor.matcher import Matcher, key, query_regex
+from vraagmonitor.sheet import Werksheet, datum_serieel
+from vraagmonitor.signalen import bepaal, delta
+from vraagmonitor.tabel import Tabel
 
-GEPAUZEERD = "gepauzeerd"
-MIN_AANDEEL_URL = 0.05  # een URL telt als rankende pagina vanaf 5% van de vertoningen
-
-DATA_KOP = [
-    "Vraag-ID", "Vraag", "Cluster", "Doelpagina", "Top-URL", "Rankende URL's (aandeel vertoningen)",
-    "Aantal URL's", "Aandeel 2e URL",
-    "Vertoningen nu", "Vertoningen -3m", "Vertoningen -6m", "Vertoningen -12m",
-    "Kliks nu", "Kliks -3m", "Kliks -6m", "Kliks -12m",
-    "Positie nu", "Positie -3m", "Positie -6m", "Positie -12m",
-    "GEO mentions nu", "GEO mentions -3m", "GEO mentions -6m", "GEO mentions -12m",
-    "GEO citations nu", "GEO citations -3m", "GEO citations -6m", "GEO citations -12m",
-    "AI Overview citatie", "AI-engines met vermelding", "Positiebron", "Bijgewerkt op",
-]
-HISTORIE_KOP = ["Vraag-ID", "Vraag", "Maand", "Vertoningen", "Kliks", "Positie", "Top-URL", "Aantal URL's",
-                "Rankende URL's (aandeel vertoningen)"]
+MIN_AANDEEL_URL = 0.05
+MAX_ACTIEVENSTERS = 40
+SERVICE_ACCOUNT = "seo-wachter@follo-planner.iam.gserviceaccount.com"
 
 
 @dataclass
-class Vraag:
-    id: str
-    tekst: str
-    cluster: str = ""
-    doelpagina: str = ""
-
-
-@dataclass
-class Verslag:
+class Status:
     set_id: str
+    laatste_meting: str = ""
     vragen: int = 0
-    gepauzeerd: int = 0
+    actief: int = 0
     met_data: int = 0
-    historie_rijen: int = 0
-    acties_gemeten: int = 0
+    nieuw_geimporteerd: int = 0
+    dubbel_overgeslagen: int = 0
+    search_console: str = ""
+    ga4: str = ""
+    sheet: str = ""
+    melding: str = ""
     api_calls: int = 0
-    meldingen: list[str] = field(default_factory=list)
 
     def samenvatting(self) -> str:
-        return (f"{self.set_id}: {self.vragen} vragen ({self.gepauzeerd} gepauzeerd), {self.met_data} met "
-                f"Search Console-data, {self.historie_rijen} historierijen, {self.acties_gemeten} actiemetingen, "
-                f"{self.api_calls} API-calls")
+        return (f"{self.set_id}: {self.vragen} vragen ({self.actief} actief, {self.met_data} met data), "
+                f"{self.nieuw_geimporteerd} geïmporteerd, Search Console {self.search_console or '-'}, "
+                f"GA4 {self.ga4 or '-'}{', ' + self.melding if self.melding else ''}")
 
 
-def _waarde(rij: dict, begin: str) -> str:
-    """Waarde uit de kolom met precies deze kop, anders de eerste kop die ermee begint."""
-    for k, v in rij.items():
-        if k.strip().lower() == begin.lower():
-            return str(v if v is not None else "").strip()
-    for k, v in rij.items():
-        if k.strip().lower().startswith(begin.lower()):
-            return str(v if v is not None else "").strip()
-    return ""
+# Sets vinden ---------------------------------------------------------------------------
 
-
-def lees_vragen(rijen: list[dict]) -> tuple[list[Vraag], int]:
-    vragen, gepauzeerd, gezien = [], 0, set()
-    for r in rijen:
-        vid, tekst = _waarde(r, "Vraag-ID"), _waarde(r, "Vraag")
-        if not vid or not tekst or vid in gezien:
+def vind_sets(google) -> tuple[list[SetConfig], list[str]]:
+    sets, fouten = [], []
+    for f in google.gedeelde_sheets():
+        try:
+            metas = google.metadata(f["id"], META_SET)
+        except GoogleError as e:
+            fouten.append(f"{f.get('name')}: metadata niet leesbaar ({e.status})")
             continue
-        gezien.add(vid)
-        if _waarde(r, "Status").lower() == GEPAUZEERD:
-            gepauzeerd += 1
-            continue
-        vragen.append(Vraag(vid, tekst, _waarde(r, "Cluster"), pad(_waarde(r, "Doelpagina"))))
-    return vragen, gepauzeerd
+        for m in metas:
+            try:
+                sets.append(uit_metadata(m["metadataValue"], f["id"]))
+            except (ValueError, KeyError, json.JSONDecodeError) as e:
+                fouten.append(f"{f.get('name')}: {e}")
+    return sets, fouten
 
 
-def _url_tekst(aandelen: list[tuple[str, float]], n: int = 3) -> str:
-    return " | ".join(f"{p} ({round(a * 100)}%)" for p, a in aandelen[:n])
+# Hulpfuncties ------------------------------------------------------------------------------
+
+def parse_datum(tekst: str) -> date | None:
+    tekst = (tekst or "").strip()
+    for fmt in ("%d-%m-%Y", "%Y-%m-%d", "%d/%m/%Y", "%d-%m-%y", "%d-%m-%Y %H:%M:%S"):
+        try:
+            return datetime.strptime(tekst, fmt).date()
+        except ValueError:
+            pass
+    if re.fullmatch(r"\d{5}", tekst):
+        return date(1899, 12, 30) + timedelta(days=int(tekst))
+    return None
+
+
+def getal(tekst: str) -> int | str:
+    t = re.sub(r"[^\d]", "", str(tekst or ""))
+    return int(t) if t else ""
 
 
 def _pos(m: Meting | None):
     return m.positie if m and m.positie is not None else ""
 
 
-def data_rijen(vragen: list[Vraag], metingen: dict[str, dict[str, Meting]], vandaag: date) -> list[list]:
-    rijen = []
-    for v in vragen:
-        nu = metingen["nu"].get(v.id)
-        aandelen = [a for a in (nu.aandelen() if nu else []) if a[1] >= MIN_AANDEEL_URL]
-        per = {w: metingen[w].get(v.id) for w in ("nu", "3m", "6m", "12m")}
-        rijen.append([
-            v.id, v.tekst, v.cluster, v.doelpagina,
-            aandelen[0][0] if aandelen else "", _url_tekst(aandelen), len(aandelen),
-            round(aandelen[1][1], 3) if len(aandelen) > 1 else 0,
-            *[per[w].vertoningen if per[w] else 0 for w in per],
-            *[per[w].kliks if per[w] else 0 for w in per],
-            *[_pos(per[w]) for w in per],
-            *[""] * 8,                       # GEO mentions en citations: fase 3
-            "", "",                          # AI Overview en engines: fase 2 en 3
-            "GSC" if nu and nu.vertoningen else "",
-            datum_serieel(vandaag),
-        ])
-    return rijen
+def _nl(x) -> str:
+    return f"{x:.1f}".replace(".", ",") if isinstance(x, float) else str(x)
 
 
-def historie_rijen(vragen: list[Vraag], per_maand: list[tuple[str, dict[str, Meting]]]) -> list[list]:
-    rijen = []
-    for v in vragen:
-        for maand, metingen in per_maand:
-            m = metingen.get(v.id)
-            if not m or not m.vertoningen:
-                continue
-            aandelen = [a for a in m.aandelen() if a[1] >= MIN_AANDEEL_URL]
-            rijen.append([v.id, v.tekst, maand, m.vertoningen, m.kliks, _pos(m),
-                          aandelen[0][0] if aandelen else "", len(aandelen), _url_tekst(aandelen)])
-    return rijen
+def _aandelen(m: Meting | None) -> list[tuple[str, float]]:
+    return [a for a in (m.aandelen() if m else []) if a[1] >= MIN_AANDEEL_URL]
 
 
-def parse_datum(tekst: str) -> date | None:
-    tekst = (tekst or "").strip()
-    for fmt in ("%d-%m-%Y", "%Y-%m-%d", "%d/%m/%Y", "%d-%m-%y"):
-        try:
-            return datetime.strptime(tekst, fmt).date()
-        except ValueError:
-            pass
-    if re.fullmatch(r"\d{5}", tekst):  # Sheets-serienummer
-        return date(1899, 12, 30) + timedelta(days=int(tekst))
-    return None
+def volgende_id(bestaande: list[str]) -> callable:
+    nummers = [int(x[1:]) for x in bestaande if re.fullmatch(r"V\d+", x or "")]
+    teller = [max(nummers, default=0)]
+
+    def nieuw() -> str:
+        teller[0] += 1
+        return f"V{teller[0]:05d}"
+    return nieuw
 
 
-def meet_acties(ws: Werksheet, cfg: SetConfig, rapporten: Rapporten, vandaag: date, verslag: Verslag) -> None:
-    tab = cfg.tab("acties")
-    if not ws.heeft(tab):
+def historie_regel(d: date, actie: str, oms: str, kv, kn, pv, pn, na_vanaf: date) -> str:
+    delen = [d.isoformat(), actie or "Actie"]
+    if oms:
+        delen.append(oms)
+    if kn != "":
+        e = delta(kn or 0, kv or 0)
+        delen.append(f"kliks {kv}→{kn}" + (f" ({'+' if e > 0 else ''}{round(e * 100)}%)" if e != "" else ""))
+    else:
+        delen.append(f"kliks voor {kv}, na-meting vanaf {na_vanaf.isoformat()}")
+    if pv != "" or pn != "":
+        delen.append(f"positie {_nl(pv) if pv != '' else '-'}→{_nl(pn) if pn != '' else '-'}")
+    return " · ".join(str(x) for x in delen)
+
+
+def werk_historie_bij(oud: str, regel: str) -> str:
+    regels = [r for r in (oud or "").split("\n") if r.strip()]
+    datum = regel[:10]
+    regels = [r for r in regels if r[:10] != datum]
+    return "\n".join(sorted(regels + [regel], reverse=True))
+
+
+# Eén set -------------------------------------------------------------------------------------
+
+def importeer(ws: Werksheet, cfg: SetConfig, tabel: Tabel, vandaag: date, status: Status) -> None:
+    nieuw_id = volgende_id([r.get("Vraag-ID") for r in tabel.rijen])
+    # vragen die iemand onderaan heeft geplakt zonder ID
+    cellen = []
+    for r in tabel.rijen:
+        if r.get("Vraag") and not r.get("Vraag-ID"):
+            r.waarden["Vraag-ID"] = nieuw_id()
+            cellen.append((r.nummer, "Vraag-ID", r.waarden["Vraag-ID"]))
+            if not r.get("Status"):
+                r.waarden["Status"] = "Actief"
+                cellen.append((r.nummer, "Status", "Actief"))
+            if not r.get("Toegevoegd op"):
+                cellen.append((r.nummer, "Toegevoegd op", datum_serieel(vandaag)))
+    tabel.schrijf_cellen(cellen)
+    if not ws.heeft(cfg.import_tab):
         return
-    kop = (ws.g.sheets_get(ws.id, f"'{tab}'!A1:Z1") or [[]])[0]
-    k = {naam: kop_index(kop, begin) for naam, begin in {
-        "datum": "Datum", "id": "Vraag-ID", "kv": "Kliks 28d voor", "kn": "Kliks 28d na",
-        "pv": "Positie voor", "pn": "Positie na"}.items()}
-    if not all(k.values()):
-        verslag.meldingen.append(f"tabblad {tab}: kolommen niet herkend, acties niet gemeten")
-        return
-    eind = laatste_dag(vandaag)
-    cache: dict[tuple[date, date], dict[str, Meting]] = {}
-    cellen: list[tuple[str, object]] = []
-
-    def meting(start: date, stop: date) -> dict[str, Meting] | None:
-        if (start, stop) not in cache:
-            if len(cache) >= cfg.max_nieuwe_actiemetingen:
-                return None
-            cache[(start, stop)] = rapporten.meet(start, stop)
-        return cache[(start, stop)]
-
-    for r in ws.lees(tab, breedte=len(kop)):
-        d, vid = parse_datum(_waarde(r, "Datum")), _waarde(r, "Vraag-ID")
-        if not d or not vid:
+    rijen = ws.lees(cfg.import_tab)
+    gezien = {key(r.get("Vraag")) for r in tabel.rijen}
+    nieuw = []
+    for r in rijen:
+        vraag = next((str(v).strip() for k, v in r.items() if k.lower() in ("vraag", "question", "keyword", "zoekterm") and v), "")
+        if not vraag:
             continue
-        rij = r["_rij"]
-        stappen = [("kv", "pv", d - timedelta(days=VENSTER), d - timedelta(days=1)),
-                   ("kn", "pn", d + timedelta(days=cfg.acties_na_dagen - VENSTER + 1),
-                    d + timedelta(days=cfg.acties_na_dagen))]
-        for kk, pk, start, stop in stappen:
-            if _waarde(r, kop[k[kk] - 1]) or stop > eind:
-                continue
-            res = meting(start, stop)
-            if res is None:
-                verslag.meldingen.append("maximum actiemetingen bereikt; de rest volgt morgen")
-                break
-            m = res.get(vid)
-            cellen.append((f"'{tab}'!{kolom(k[kk])}{rij}", m.kliks if m else 0))
-            cellen.append((f"'{tab}'!{kolom(k[pk])}{rij}", _pos(m)))
-            verslag.acties_gemeten += 1
-    ws.schrijf_cellen(cellen)
+        k = key(vraag)
+        if not k or k in gezien:
+            status.dubbel_overgeslagen += 1
+            continue
+        gezien.add(k)
+        vol = next((v for kk, v in r.items() if kk.lower() in ("zoekvolume", "volume", "search volume")), "")
+        bron = next((v for kk, v in r.items() if kk.lower() == "bron"), "") or "Import"
+        nieuw.append({"Vraag-ID": nieuw_id(), "Vraag": vraag, "Zoekvolume": getal(vol), "Status": "Actief",
+                      "Bron": bron, "Toegevoegd op": datum_serieel(vandaag)})
+    tabel.voeg_toe(nieuw)
+    status.nieuw_geimporteerd = len(nieuw)
+    ws.g.sheets_batch_update(ws.id, [{"deleteSheet": {"sheetId": ws.tabs[cfg.import_tab]["sheetId"]}}])
 
 
-def draai(cfg: SetConfig, google, vandaag: date | None = None, werksheet: Werksheet | None = None) -> Verslag:
+def schrijf_status(google, cfg: SetConfig, status: Status) -> None:
+    sleutel = f"{META_STATUS}.{cfg.id}"
+    google.sheets_batch_update(cfg.sheet_id, [
+        {"deleteDeveloperMetadata": {"dataFilter": {"developerMetadataLookup": {"metadataKey": sleutel}}}},
+        {"createDeveloperMetadata": {"developerMetadata": {
+            "metadataKey": sleutel, "metadataValue": json.dumps(asdict(status), ensure_ascii=False),
+            "location": {"spreadsheet": True}, "visibility": "DOCUMENT"}}},
+    ])
+
+
+def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
     vandaag = vandaag or date.today()
-    verslag = Verslag(cfg.id)
-    ws = werksheet or Werksheet(google, cfg.sheet_id)
-    if not ws.heeft(cfg.tab("vragen")):
-        raise RuntimeError(f"tabblad '{cfg.tab('vragen')}' ontbreekt in de werksheet")
+    status = Status(cfg.id, laatste_meting=datetime.now().strftime("%Y-%m-%d %H:%M"))
+    try:
+        ws = Werksheet(google, cfg.sheet_id)
+    except GoogleError as e:
+        status.sheet = f"Niet bereikbaar ({e.status}): deel de sheet met {SERVICE_ACCOUNT} als Bewerker"
+        return status
+    status.sheet = "OK"
+    tabel = Tabel(ws, cfg.tab)
+    tabel.zorg_dat_hij_bestaat()
+    tabel.lees()
+    importeer(ws, cfg, tabel, vandaag, status)
 
-    vragen, verslag.gepauzeerd = lees_vragen(ws.lees(cfg.tab("vragen")))
-    verslag.vragen = len(vragen) + verslag.gepauzeerd
-    if not vragen:
-        verslag.meldingen.append("geen actieve vragen")
-        return verslag
+    status.vragen = sum(1 for r in tabel.rijen if r.get("Vraag"))
+    actief = [r for r in tabel.rijen if r.get("Vraag") and r.get("Status").lower() != "gepauzeerd"]
+    status.actief = len(actief)
+    eerste_met_sleutel: dict[str, str] = {}
+    for r in actief:
+        eerste_met_sleutel.setdefault(key(r.get("Vraag")), r.get("Vraag-ID"))
 
-    matcher = Matcher({v.id: v.tekst for v in vragen})
-    rapporten = Rapporten(google, cfg.gsc_property, query_regex([v.tekst for v in vragen]), matcher)
+    uitvoer: dict[int, dict[str, object]] = {}
+    for r in tabel.rijen:
+        if r.get("Vraag") and r not in actief:
+            uitvoer[r.nummer] = {"Signaal": "Gepauzeerd", "Actiehistorie": r.get("Actiehistorie"),
+                                 "Bijgewerkt op": datum_serieel(vandaag)}
+    if not actief:
+        tabel.schrijf_uitvoer(uitvoer)
+        status.melding = "Nog geen actieve vragen"
+        schrijf_status(google, cfg, status)
+        return status
 
-    metingen = {naam: rapporten.meet(start, stop, met_paginas=(naam == "nu"))
-                for naam, (start, stop) in vensters(vandaag).items()}
-    verslag.met_data = sum(1 for v in vragen if metingen["nu"].get(v.id) and metingen["nu"][v.id].vertoningen)
-    ws.schrijf_blok(cfg.tab("data"), DATA_KOP, data_rijen(vragen, metingen, vandaag))
+    matcher = Matcher({eerste_met_sleutel[k]: k for k in eerste_met_sleutel})
+    rapporten = Rapporten(google, cfg.gsc_property, query_regex([r.get("Vraag") for r in actief]), matcher)
+    try:
+        metingen = {naam: rapporten.meet(s, e, met_paginas=(naam == "nu")) for naam, (s, e) in vensters(vandaag).items()}
+        per_maand = [(n, rapporten.meet(s, e)) for n, s, e in maanden(vandaag, cfg.historie_maanden)]
+        status.search_console = "OK"
+    except GoogleError as e:
+        status.search_console = (f"Geen toegang: voeg {SERVICE_ACCOUNT} toe als gebruiker (Beperkt)"
+                                 if e.status in (401, 403) else f"Fout {e.status}")
+        schrijf_status(google, cfg, status)
+        return status
 
-    per_maand = [(naam, rapporten.meet(start, stop, met_paginas=True))
-                 for naam, start, stop in maanden(vandaag, cfg.historie_maanden)]
-    hist = historie_rijen(vragen, per_maand)
-    verslag.historie_rijen = len(hist)
-    ws.schrijf_blok(cfg.tab("historie"), HISTORIE_KOP, hist)
+    ga = {}
+    if cfg.ga4_property:
+        try:
+            v = vensters(vandaag)
+            ga = {"nu": per_landingspagina(google, cfg.ga4_property, *v["nu"]),
+                  "12m": per_landingspagina(google, cfg.ga4_property, *v["12m"])}
+            status.ga4 = "OK"
+        except GoogleError as e:
+            status.ga4 = (f"Geen toegang: voeg {SERVICE_ACCOUNT} toe als Viewer"
+                          if e.status in (401, 403) else f"Fout {e.status}")
+    else:
+        status.ga4 = "Niet ingesteld"
 
-    meet_acties(ws, cfg, rapporten, vandaag, verslag)
-    verslag.api_calls = rapporten.api_calls
-    return verslag
+    eind = laatste_dag(vandaag)
+    actiecache: dict[tuple[date, date], dict[str, Meting]] = {}
+
+    def actiemeting(s: date, e: date) -> dict[str, Meting] | None:
+        if (s, e) not in actiecache:
+            if len(actiecache) >= MAX_ACTIEVENSTERS:
+                return None
+            actiecache[(s, e)] = rapporten.meet(s, e)
+        return actiecache[(s, e)]
+
+    for r in actief:
+        vid = r.get("Vraag-ID")
+        bron_id = eerste_met_sleutel[key(r.get("Vraag"))]
+        m = {w: metingen[w].get(bron_id) for w in metingen}
+        nu = m["nu"]
+        aandelen = _aandelen(nu)
+        doel = pad(r.get("Doelpagina"))
+        top = aandelen[0][0] if aandelen else ""
+        if bron_id != vid:
+            signaal, uitleg = "Variant", f"Zelfde zoekopdrachten als {bron_id}; cijfers tellen daar."
+        else:
+            signaal, uitleg = bepaal(cfg, m, doel, aandelen)
+        if nu and nu.vertoningen:
+            status.met_data += 1 if bron_id == vid else 0
+        o: dict[str, object] = {
+            "Signaal": signaal, "Toelichting": uitleg,
+            "Vertoningen 28d": nu.vertoningen if nu else 0,
+            "Kliks 28d": nu.kliks if nu else 0,
+            "Positie": _pos(nu),
+            "CTR": round(nu.kliks / nu.vertoningen, 4) if nu and nu.vertoningen else "",
+            "Top-URL": top,
+            "Rankende URL's": " | ".join(f"{p} ({round(a * 100)}%)" for p, a in aandelen[:3]),
+            "Aantal URL's": len(aandelen),
+            "Doelpagina rankt": ("Ja" if top == doel else "Nee") if doel and top else "",
+            "Bijgewerkt op": datum_serieel(vandaag),
+        }
+        for w in ("3m", "6m", "12m"):
+            o[f"Vertoningen Δ% {w}"] = delta(nu.vertoningen if nu else 0, m[w].vertoningen if m[w] else 0)
+            o[f"Kliks Δ% {w}"] = delta(nu.kliks if nu else 0, m[w].kliks if m[w] else 0)
+            pn, pw = _pos(nu), _pos(m[w])
+            o[f"Positie Δ {w}"] = round(pw - pn, 1) if pn != "" and pw != "" else ""
+        reeks = [pm.get(bron_id) for _, pm in per_maand]
+        o["Vertoningen per maand"] = "; ".join(str(x.vertoningen if x else 0) for x in reeks)
+        o["Positie per maand"] = "; ".join(_nl(_pos(x)) if x and x.positie else "" for x in reeks)
+        if ga and top:
+            ln, lj = ga["nu"].get(top), ga["12m"].get(top)
+            o["Sessies top-URL 28d"] = ln.sessies if ln else 0
+            o["Omzet top-URL 28d"] = round(ln.omzet, 2) if ln else 0
+            o["Omzet top-URL Δ% 12m"] = delta(ln.omzet if ln else 0, lj.omzet if lj else 0)
+
+        d = parse_datum(r.get("Actiedatum"))
+        if d:
+            voor = (d - timedelta(days=VENSTER), d - timedelta(days=1))
+            na = (d + timedelta(days=cfg.acties_na_dagen - VENSTER + 1), d + timedelta(days=cfg.acties_na_dagen))
+            zelfde = (r.get("Actiehistorie")[:10] == d.isoformat())
+            kv, pv, kn, pn = "", "", "", ""
+            if zelfde and r.get("Kliks voor actie") != "":
+                kv, pv = getal(r.get("Kliks voor actie")) or 0, r.get("Positie voor actie").replace(",", ".")
+                pv = float(pv) if pv else ""
+            elif voor[1] <= eind and (res := actiemeting(*voor)) is not None:
+                mv = res.get(bron_id)
+                kv, pv = (mv.kliks if mv else 0), _pos(mv)
+            if zelfde and r.get("Kliks na actie") != "":
+                kn, pn = getal(r.get("Kliks na actie")) or 0, r.get("Positie na actie").replace(",", ".")
+                pn = float(pn) if pn else ""
+            elif na[1] <= eind and (res := actiemeting(*na)) is not None:
+                mn = res.get(bron_id)
+                kn, pn = (mn.kliks if mn else 0), _pos(mn)
+            o.update({"Kliks voor actie": kv, "Kliks na actie": kn, "Positie voor actie": pv, "Positie na actie": pn,
+                      "Effect actie kliks": delta(kn, kv) if kn != "" and kv != "" else ""})
+            regel = historie_regel(d, r.get("Actie"), r.get("Actie omschrijving"), kv, kn, pv, pn, na[1] + timedelta(days=3))
+            o["Actiehistorie"] = werk_historie_bij(r.get("Actiehistorie"), regel)
+        else:
+            o["Actiehistorie"] = r.get("Actiehistorie")
+        uitvoer[r.nummer] = o
+
+    tabel.schrijf_uitvoer(uitvoer)
+    status.api_calls = rapporten.api_calls
+    if len(actiecache) >= MAX_ACTIEVENSTERS:
+        status.melding = "Niet alle acties gemeten; de rest volgt bij de volgende run"
+    schrijf_status(google, cfg, status)
+    return status
+
+
+def is_nieuw_werk(cfg: SetConfig, google) -> bool:
+    """Voor de uurlijkse run: is er iets nieuws te doen voor deze set?"""
+    if not google.metadata(cfg.sheet_id, f"{META_STATUS}.{cfg.id}"):
+        return True  # nog nooit gemeten
+    ws = Werksheet(google, cfg.sheet_id)
+    if ws.heeft(cfg.import_tab) or not ws.heeft(cfg.tab):
+        return True
+    kolommen = google.sheets_get(cfg.sheet_id, f"'{cfg.tab}'!A2:B")
+    return any(len(r) > 1 and r[1].strip() and not (r[0] or "").strip() for r in kolommen)
+
+
+REGISTER_KOP = ["Set-ID", "Klant", "Website", "Consultant", "E-mail", "Sheet", "Tabblad", "Search Console",
+                "GA4", "Actief", "Aangemaakt", "Laatste meting", "Vragen", "Actief gemeten", "Met data",
+                "Koppeling Search Console", "Koppeling GA4", "Koppeling sheet", "Melding"]
+
+
+def register_rij(cfg: SetConfig, s: Status | None) -> list:
+    s = s or Status(cfg.id)
+    return [cfg.id, cfg.klant, cfg.site, cfg.consultant, cfg.consultant_email,
+            f"https://docs.google.com/spreadsheets/d/{cfg.sheet_id}", cfg.tab, cfg.gsc_property, cfg.ga4_property,
+            "Ja" if cfg.actief else "Nee", cfg.aangemaakt, s.laatste_meting, s.vragen, s.actief, s.met_data,
+            s.search_console, s.ga4, s.sheet, s.melding]

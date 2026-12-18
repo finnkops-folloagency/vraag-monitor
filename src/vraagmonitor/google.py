@@ -1,7 +1,7 @@
-"""Dunne laag over de gratis Google-API's: Search Console en Sheets.
+"""Dunne laag over de gratis Google-API's: Search Console, Sheets, Drive (alleen lijst) en GA4.
 
-Eén Follo service account. De klant voegt dat adres één keer toe in Search Console en
-deelt de werksheet ermee. In GitHub Actions logt de monitor sleutelloos in
+Eén Follo service account. De klant voegt dat adres één keer toe in Search Console (en
+GA4), de artifact deelt de sheet ermee. In GitHub Actions logt de monitor sleutelloos in
 (Workload Identity Federation); lokaal kan een JSON-sleutel in GOOGLE_SERVICE_ACCOUNT_JSON.
 """
 
@@ -15,11 +15,16 @@ from urllib.parse import quote
 SCOPES = [
     "https://www.googleapis.com/auth/webmasters.readonly",
     "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive.metadata.readonly",
+    "https://www.googleapis.com/auth/analytics.readonly",
 ]
+SHEETS = "https://sheets.googleapis.com/v4/spreadsheets"
 
 
 class GoogleError(RuntimeError):
-    pass
+    def __init__(self, status: int, text: str):
+        super().__init__(f"{status}: {text}")
+        self.status = status
 
 
 class GoogleClient:
@@ -50,37 +55,57 @@ class GoogleClient:
                 time.sleep(2 ** poging * 5)
                 continue
             if r.status_code >= 400:
-                raise GoogleError(f"{r.status_code} {url.split('?')[0]}: {r.text[:300]}")
+                raise GoogleError(r.status_code, r.text[:300])
             return r.json() if r.content else {}
-        raise GoogleError("onbereikbaar")
+        raise GoogleError(0, "onbereikbaar")
+
+    # Drive: welke sheets zijn met het service account gedeeld?
+    def gedeelde_sheets(self) -> list[dict]:
+        out, token = [], None
+        while True:
+            params = {"q": "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
+                      "fields": "nextPageToken,files(id,name)", "pageSize": 1000,
+                      "includeItemsFromAllDrives": "true", "supportsAllDrives": "true"}
+            if token:
+                params["pageToken"] = token
+            r = self._call("GET", "https://www.googleapis.com/drive/v3/files", params=params)
+            out += r.get("files", [])
+            token = r.get("nextPageToken")
+            if not token:
+                return out
 
     # Search Console
     def search_analytics(self, site: str, body: dict) -> list[dict]:
         url = f"https://www.googleapis.com/webmasters/v3/sites/{quote(site, safe='')}/searchAnalytics/query"
         return self._call("POST", url, json=body).get("rows", [])
 
+    # GA4
+    def ga4_report(self, property_id: str, body: dict) -> dict:
+        pid = str(property_id).replace("properties/", "")
+        return self._call("POST", f"https://analyticsdata.googleapis.com/v1beta/properties/{pid}:runReport", json=body)
+
     # Sheets
     def sheets_meta(self, sheet_id: str) -> dict:
-        return self._call("GET", f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}?fields=sheets.properties")
+        return self._call("GET", f"{SHEETS}/{sheet_id}?fields=properties(title,locale),sheets.properties")
+
+    def metadata(self, sheet_id: str, sleutel: str) -> list[dict]:
+        body = {"dataFilters": [{"developerMetadataLookup": {"metadataKey": sleutel}}]}
+        r = self._call("POST", f"{SHEETS}/{sheet_id}/developerMetadata:search", json=body)
+        return [m["developerMetadata"] for m in r.get("matchedDeveloperMetadata", [])]
 
     def sheets_get(self, sheet_id: str, rng: str) -> list[list[str]]:
-        url = f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/{quote(rng, safe='')}"
-        return self._call("GET", url).get("values", [])
+        return self._call("GET", f"{SHEETS}/{sheet_id}/values/{quote(rng, safe='')}").get("values", [])
 
     def sheets_put(self, sheet_id: str, rng: str, values: list[list]) -> dict:
-        url = (f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/"
-               f"{quote(rng, safe='')}?valueInputOption=RAW")
+        url = f"{SHEETS}/{sheet_id}/values/{quote(rng, safe='')}?valueInputOption=RAW"
         return self._call("PUT", url, json={"range": rng, "majorDimension": "ROWS", "values": values})
 
     def sheets_put_many(self, sheet_id: str, data: list[tuple[str, list[list]]]) -> dict:
-        url = f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values:batchUpdate"
         body = {"valueInputOption": "RAW", "data": [{"range": r, "values": v} for r, v in data]}
-        return self._call("POST", url, json=body)
+        return self._call("POST", f"{SHEETS}/{sheet_id}/values:batchUpdate", json=body)
 
     def sheets_clear(self, sheet_id: str, rng: str) -> dict:
-        url = f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/{quote(rng, safe='')}:clear"
-        return self._call("POST", url, json={})
+        return self._call("POST", f"{SHEETS}/{sheet_id}/values/{quote(rng, safe='')}:clear", json={})
 
     def sheets_batch_update(self, sheet_id: str, requests_: list[dict]) -> dict:
-        url = f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}:batchUpdate"
-        return self._call("POST", url, json={"requests": requests_})
+        return self._call("POST", f"{SHEETS}/{sheet_id}:batchUpdate", json={"requests": requests_})

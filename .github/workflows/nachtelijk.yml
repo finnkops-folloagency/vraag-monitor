@@ -1,12 +1,13 @@
-name: Nachtelijke meting
+name: Meting
 
 on:
   schedule:
-    - cron: "41 5 * * *"   # 06:41 / 07:41 Nederlandse tijd, na de SEO-wachter en niet op het hele uur
+    - cron: "41 5 * * *"    # elke nacht: alle actieve sets (06:41 / 07:41 Nederlandse tijd)
+    - cron: "23 7-18 * * 1-5"  # werkdagen elk uur: alleen nieuwe sets en nieuwe vragen
   workflow_dispatch:
     inputs:
       set:
-        description: "Alleen deze set-ID (bestandsnaam in sets/ zonder .yml), leeg = alle actieve sets"
+        description: "Alleen deze set-ID, leeg = alle actieve sets"
         required: false
       droog:
         description: "Droog draaien: meten maar niets schrijven"
@@ -14,50 +15,24 @@ on:
         default: false
 
 concurrency:
-  group: nachtelijk
+  group: meting
   cancel-in-progress: false
 
 permissions:
   contents: read
-  id-token: write   # sleutelloos inloggen bij Google
+  id-token: write
 
 jobs:
-  sets:
-    runs-on: ubuntu-latest
-    outputs:
-      lijst: ${{ steps.lijst.outputs.lijst }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install .
-      - id: lijst
-        env:
-          SET: ${{ github.event.inputs.set }}
-        run: |
-          if [ -n "$SET" ]; then
-            echo "lijst=$(jq -cn --arg s "$SET" '[$s]')" >> "$GITHUB_OUTPUT"
-          else
-            echo "lijst=$(vraagmonitor ids)" >> "$GITHUB_OUTPUT"
-          fi
-
   meten:
-    needs: sets
-    if: needs.sets.outputs.lijst != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        set: ${{ fromJSON(needs.sets.outputs.lijst) }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/opzetten
       - name: Meten
         env:
-          SET: ${{ matrix.set }}
-          DROOG: ${{ github.event.inputs.droog }}
+          SET: ${{ github.event.inputs.set }}
+          DROOG: ${{ github.event.inputs.droog == 'true' && '--droog' || '' }}
+          UURLIJKS: ${{ github.event.schedule == '23 7-18 * * 1-5' && '--alleen-nieuw' || '' }}
         run: |
-          if [ "$DROOG" = "true" ]; then vraagmonitor run "$SET" --droog; else vraagmonitor run "$SET"; fi
+          if [ -n "$SET" ]; then vraagmonitor run "$SET" $DROOG; else vraagmonitor run-alle $UURLIJKS $DROOG; fi

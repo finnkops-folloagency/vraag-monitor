@@ -14,7 +14,7 @@ PROVIDER=vraag-monitor
 
 gcloud config set project "$PROJECT" >/dev/null
 echo "API's aanzetten…"
-gcloud services enable searchconsole.googleapis.com sheets.googleapis.com iamcredentials.googleapis.com sts.googleapis.com >/dev/null
+gcloud services enable searchconsole.googleapis.com sheets.googleapis.com drive.googleapis.com analyticsdata.googleapis.com iamcredentials.googleapis.com sts.googleapis.com >/dev/null
 
 if ! gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then
   echo "Service account aanmaken…"
