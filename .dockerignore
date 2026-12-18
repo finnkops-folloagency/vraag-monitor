@@ -1,0 +1,7 @@
+.git
+tests
+wizard
+koppeling
+setup
+**/__pycache__
+*.egg-info

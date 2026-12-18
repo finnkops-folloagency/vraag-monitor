@@ -8,7 +8,8 @@ schrijven. Daarna gebeurt er meteen drie dingen:
 2. De service test of dit account de klantsheet, de Search Console-property en GA4
    echt kan openen, en zet de uitkomst in de sheet (metadata `vraagmonitor.koppeling.<id>`).
    De artifact leest die uitkomst en laat de consultant direct zien of alles klopt.
-3. De set komt in het register; de monitor meet hem binnen een half uur.
+3. De set komt in het register en er start meteen een meting voor alleen deze set
+   (Cloud Run Job vraag-monitor-meting). Daarna meet de nachtelijke run hem mee.
 
 Klanten zien niets: alles loopt via het account dat zij al toegang gaven.
 
@@ -192,6 +193,23 @@ def registreer(s: dict, email: str, naam: str) -> None:
     gcp().put(f"{SHEETS}/{REGISTER}/values/{rng}?valueInputOption=RAW", json={"values": [rij]}, timeout=30).raise_for_status()
 
 
+def start_meting(set_id: str) -> bool:
+    """Meet alleen deze set meteen (Cloud Run Job), zodat de consultant niet tot de nacht hoeft te wachten."""
+    job = os.environ.get("MEETJOB")
+    if not job:
+        return False
+    url = (f"https://run.googleapis.com/v2/projects/{PROJECT}/locations/{os.environ.get('REGIO', 'europe-west4')}"
+           f"/jobs/{job}:run")
+    try:
+        r = gcp().post(url, json={"overrides": {"containerOverrides": [{"args": ["run", set_id]}]}}, timeout=30)
+        if not r.ok:
+            print(f"meting starten mislukt: {r.status_code} {r.text[:300]}", flush=True)
+        return r.ok
+    except Exception as e:
+        print(f"meting starten mislukt: {e}", flush=True)
+        return False
+
+
 # Pagina's ------------------------------------------------------------------------------------
 
 PAGINA = """<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -311,8 +329,10 @@ def callback():
     if toegang["sheet"] == "OK":
         schrijf_koppeling(tok["access_token"], s, {"email": email, "tijd": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **toegang})
     alles = toegang["sheet"] == "OK" and toegang["search_console"] == "OK"
+    gestart = alles and start_meting(s["id"])
     kop = '<span class="hl">Gestart</span>' if alles else "Bijna klaar"
-    slot = ("Binnen een half uur staat het tabblad Vraag-monitor gevuld in je sheet. Je kunt dit venster sluiten." if alles else
-            "Zodra de toegang geregeld is, meet de monitor automatisch; je hoeft niets opnieuw te doen.")
+    slot = ("De eerste meting loopt nu; binnen een kwartier staat het tabblad Vraag-monitor gevuld in je sheet. Je kunt dit venster sluiten."
+            if gestart else "Je kunt dit venster sluiten. De eerste meting volgt vannacht om 05:00." if alles else
+            "Zodra de toegang geregeld is, meet de monitor vanzelf in de nachtelijke run (05:00); je hoeft niets opnieuw te doen.")
     return pagina(kop, tekst(f"<b>{html.escape(s['klant'])}</b> is geactiveerd met {html.escape(email)}.") +
                   checklijst(toegang, email) + tekst(slot))

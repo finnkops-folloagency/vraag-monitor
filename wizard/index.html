@@ -409,8 +409,8 @@ async function volgActivatie(id, sheetId) {
       const {koppeling: k} = await koppelingVan(sheetId, id);
       if (k && Date.parse(k.tijd) >= sinds) {
         const goed = k.sheet === "OK" && k.search_console === "OK";
-        say("actmsg", goed ? `Geactiveerd met ${k.email}. Binnen een half uur staat het tabblad Vraag-monitor gevuld.` :
-          `Geactiveerd met ${k.email}, maar de toegang is nog niet compleet. Zodra die geregeld is, meet de monitor vanzelf.`, goed ? "ok" : "warn");
+        say("actmsg", goed ? `Geactiveerd met ${k.email}. De eerste meting loopt; binnen een kwartier staat het tabblad Vraag-monitor gevuld.` :
+          `Geactiveerd met ${k.email}, maar de toegang is nog niet compleet. Zodra die geregeld is, meet de monitor vanzelf in de nachtelijke run.`, goed ? "ok" : "warn");
         $("checks").innerHTML = checksHtml(k);
         return;
       }
@@ -455,7 +455,7 @@ const getal = n => typeof n === "number" ? n.toLocaleString("nl-NL") : "–";
 function render() {
   $("list").innerHTML = sets.map((s, i) => {
     const t = s.status || {}, k = s.koppeling;
-    const oud = t.laatste_meting && (Date.now() - new Date(t.laatste_meting.replace(" ", "T"))) > 2.5 * 864e5;
+    const oud = t.laatste_meting && (Date.now() - new Date(t.laatste_meting.replace(" ", "T"))) > 2 * 864e5;
     const nogNiet = !k && !t.laatste_meting;
     const bron = t.laatste_meting ? t : (k || {});
     const sheet = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(s.sheetId)}/edit`;
@@ -466,7 +466,7 @@ function render() {
     const wie = k ? `Gemeten met ${esc(k.email)}` : "";
     return `<div class="card set"><div><h3>${esc(s.klant)}</h3><div class="site">${esc(host(s.site))}</div>
       <div class="nums"><span><b>${esc(getal(t.actief))}</b>vragen gemeten</span><span><b>${esc(getal(t.met_data))}</b>met data</span></div></div>
-      <div><div class="chips">${chips}</div><p class="hint">${t.laatste_meting ? "Laatste meting " + esc(t.laatste_meting) : nogNiet ? "" : "Eerste meting volgt binnen een half uur"}${t.melding ? " · " + esc(t.melding) : ""}${wie ? " · " + wie : ""}</p></div>
+      <div><div class="chips">${chips}</div><p class="hint">${t.laatste_meting ? "Laatste meting " + esc(t.laatste_meting) : nogNiet ? "" : "Eerste meting loopt of volgt vannacht om 05:00"}${t.melding ? " · " + esc(t.melding) : ""}${wie ? " · " + wie : ""}</p></div>
       <div class="sacts"><a class="btn" href="${sheet}" target="_blank" rel="noopener">Open sheet</a>
       <button type="button" class="btn alt" data-add="${i}">Vragen toevoegen</button>
       ${s.cfg ? `<a class="btn ${nogNiet || oud ? "" : "alt"}" data-act="${i}" href="${esc(koppelLink(s.cfg))}" target="_blank" rel="noopener" title="Meet deze set met jouw Google-account">${nogNiet ? "Activeer" : oud || /Geen toegang/.test(String(bron.search_console)) ? "Activeer opnieuw" : "Meet met mijn account"}</a>` : ""}
@@ -482,7 +482,7 @@ async function voegToe(f) {
   try {
     const p = await call(S.sheets, "get_spreadsheet", {spreadsheetId: s.sheetId, fields: ["sheets.properties.title"]});
     await schrijfImport(s.sheetId, res.lijst, res.bron, (p.sheets || []).map(x => x.properties.title));
-    say("listmsg", `${res.lijst.length.toLocaleString("nl-NL")} vragen klaargezet voor ${s.klant}. Binnen een half uur staan ze in de sheet; dubbele vragen worden overgeslagen.`, "ok");
+    say("listmsg", `${res.lijst.length.toLocaleString("nl-NL")} vragen klaargezet voor ${s.klant}. Vannacht (05:00) staan ze gemeten in de sheet; dubbele vragen worden overgeslagen.`, "ok");
   } catch (e) { say("listmsg", errText(e), "warn"); }
 }
 async function pauze(i) {

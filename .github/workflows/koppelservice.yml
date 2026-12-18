@@ -1,13 +1,13 @@
-name: Koppelservice uitrollen
+name: Uitrollen naar Google Cloud
 
 on:
   push:
     branches: [main]
-    paths: ["koppeling/**"]
+    paths: ["koppeling/**", "src/**", "Dockerfile", "pyproject.toml", "installatie.yml"]
   workflow_dispatch:
 
 concurrency:
-  group: koppelservice
+  group: uitrollen
   cancel-in-progress: true
 
 permissions:
@@ -21,11 +21,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/opzetten
       - uses: google-github-actions/setup-gcloud@v2
-      - name: Uitrollen (instellingen en omgeving blijven zoals ze zijn)
+      - name: Instellingen
         run: |
-          gcloud run deploy vraag-monitor-koppeling --source koppeling --region europe-west4 \
-            --project "$(python3 -c 'import yaml;print(yaml.safe_load(open("installatie.yml"))["gcp_project"])')" --quiet
-      - name: Controle
+          python3 - >> "$GITHUB_ENV" <<'PY'
+          import yaml; d = yaml.safe_load(open("installatie.yml"))
+          print(f"PROJECT={d['gcp_project']}\nSA={d['service_account_email']}")
+          PY
+      - name: Koppelservice
         run: |
-          URL="$(gcloud run services describe vraag-monitor-koppeling --region europe-west4 --format='value(status.url)')"
-          curl -fsS "$URL/gezond"
+          gcloud run deploy vraag-monitor-koppeling --source koppeling --region europe-west4 --project "$PROJECT" \
+            --update-env-vars MEETJOB=vraag-monitor-meting,REGIO=europe-west4 --quiet
+          curl -fsS "$(gcloud run services describe vraag-monitor-koppeling --region europe-west4 --project "$PROJECT" --format='value(status.url)')/gezond"
+      - name: Directe meting voor nieuwe sets
+        run: |
+          gcloud run jobs deploy vraag-monitor-meting --source . --region europe-west4 --project "$PROJECT" \
+            --service-account "$SA" --task-timeout 3600 --max-retries 0 --memory 1Gi --quiet

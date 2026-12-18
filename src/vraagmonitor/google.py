@@ -44,12 +44,14 @@ class GoogleClient:
 
             creds = service_account.Credentials.from_service_account_info(json.loads(raw), scopes=SCOPES)
             return cls(AuthorizedSession(creds))
-        if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
-            import google.auth
+        import google.auth
+        from google.auth.exceptions import DefaultCredentialsError
 
+        try:  # GitHub (via installatie) of Cloud Run (eigen service account)
             creds, _ = google.auth.default(scopes=SCOPES)
-            return cls(AuthorizedSession(creds))
-        return None
+        except DefaultCredentialsError:
+            return None
+        return cls(AuthorizedSession(creds))
 
     def _call(self, method: str, url: str, **kw) -> dict:
         for poging in range(4):

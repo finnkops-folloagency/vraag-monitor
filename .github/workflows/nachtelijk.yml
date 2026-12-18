@@ -2,8 +2,7 @@ name: Meting
 
 on:
   schedule:
-    - cron: "41 5 * * *"    # elke nacht: alle actieve sets (06:41 / 07:41 Nederlandse tijd)
-    - cron: "7,22,37,52 * * * *"  # elk kwartier: alleen nieuwe sets en nieuwe vragen (snel klaar)
+    - cron: "0 4 * * *"    # elke nacht om 05:00 Nederlandse tijd (06:00 in de zomertijd): alle actieve sets
   workflow_dispatch:
     inputs:
       set:
@@ -25,7 +24,7 @@ permissions:
 jobs:
   meten:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/opzetten
@@ -33,6 +32,5 @@ jobs:
         env:
           SET: ${{ github.event.inputs.set }}
           DROOG: ${{ github.event.inputs.droog == 'true' && '--droog' || '' }}
-          UURLIJKS: ${{ github.event.schedule == '7,22,37,52 * * * *' && '--alleen-nieuw' || '' }}
         run: |
-          if [ -n "$SET" ]; then vraagmonitor run "$SET" $DROOG; else vraagmonitor run-alle $UURLIJKS $DROOG; fi
+          if [ -n "$SET" ]; then vraagmonitor run "$SET" $DROOG; else vraagmonitor run-alle $DROOG; fi
