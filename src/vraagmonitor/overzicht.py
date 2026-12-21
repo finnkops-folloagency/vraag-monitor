@@ -10,7 +10,7 @@ from __future__ import annotations
 from vraagmonitor.sheet import kolom
 from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
-VERSIE = "7"
+VERSIE = "8"
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 
@@ -77,8 +77,7 @@ def _plan(tab: str, kop: list[str], sep: str):
         c = kolom(i + 1)
         cellen[f"{c}4"] = titel
         cellen[f"{c}5"] = "=" + f(formule)
-    cellen[f"A{TREND_RIJ}"] = "Zichtbaarheid en kliks per maand"
-    cellen[f"B{TREND_RIJ}"] = ("Opgeteld over alle vragen in deze set. Search Console bewaart 16 maanden; "
+    cellen[f"A{TREND_RIJ}"] = ("Grafiek: vertoningen (links) en kliks (rechts) per maand, opgeteld over alle vragen in deze set. Search Console bewaart 16 maanden; "
                                "de monitor bewaart elke maand, zodat de grafiek doorgroeit tot 24 maanden.")
     t = kolom(TREND_KOL)
     cellen[f"{t}1"], cellen[f"{kolom(TREND_KOL + 1)}1"], cellen[f"{kolom(TREND_KOL + 2)}1"] = "Maand", "Vertoningen", "Kliks"
@@ -128,6 +127,8 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
     wit = {"foregroundColor": _rgb("#FFFFFF"), "bold": True}
     oud = ws.opmaak_info(doel)
     req = [{"deleteConditionalFormatRule": {"sheetId": sid, "index": 0}} for _ in range(oud["regels"])]
+    # opmaak van een vorige indeling wissen (alleen kolom A:H; de maandtotalen in I:K blijven)
+    req.append({"repeatCell": {"range": _bereik(sid, 0, 140, 0, 8), "cell": {}, "fields": "userEnteredFormat"}})
     req += [
         {"updateSheetProperties": {"properties": {"sheetId": sid, "tabColorStyle": {"rgbColor": _rgb("#784DFF")},
                                                   "gridProperties": {"frozenRowCount": 5, "hideGridlines": True}},
@@ -150,8 +151,8 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
         req += [
             opmaak(r0, r0 + 1, 0, 1, {"textFormat": {"fontSize": 13, "bold": True, "foregroundColor": _rgb(DONKER)}}, "textFormat"),
             opmaak(r0, r0 + 1, 1, breed, {"textFormat": {"italic": True, "foregroundColor": _rgb("#4B4753")}}, "textFormat"),
-            opmaak(r0 + 1, r0 + 2, 0, breed, {"backgroundColor": _rgb(DONKER), "textFormat": wit, "wrapStrategy": "WRAP"},
-                   "backgroundColor,textFormat,wrapStrategy"),
+            opmaak(r0 + 1, r0 + 2, 0, breed, {"backgroundColor": _rgb(DONKER), "textFormat": wit, "wrapStrategy": "WRAP",
+                                              "verticalAlignment": "BOTTOM"}, "backgroundColor,textFormat,wrapStrategy,verticalAlignment"),
             opmaak(r0 + 2, r0 + 2 + n, 0, breed, {"wrapStrategy": "WRAP", "verticalAlignment": "TOP"}, "wrapStrategy,verticalAlignment"),
         ]
         pct = [j for j, kn in enumerate(kolommen) if kn.startswith("Groei") or kn.startswith("Effect")]
@@ -171,8 +172,8 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
     # grafiek: zichtbaarheid (links) en kliks (rechts) per maand, bron in kolom I:K
     t0 = TREND_KOL - 1
     req += [
-        opmaak(TREND_RIJ - 1, TREND_RIJ, 0, 1, {"textFormat": {"fontSize": 13, "bold": True, "foregroundColor": _rgb(DONKER)}}, "textFormat"),
-        opmaak(TREND_RIJ - 1, TREND_RIJ, 1, breed, {"textFormat": {"italic": True, "foregroundColor": _rgb("#4B4753")}}, "textFormat"),
+        opmaak(TREND_RIJ - 1, TREND_RIJ, 0, 1, {"textFormat": {"italic": True, "foregroundColor": _rgb("#4B4753")},
+                                                 "wrapStrategy": "OVERFLOW_CELL"}, "textFormat,wrapStrategy"),
         opmaak(0, 1, t0, t0 + 3, {"backgroundColor": _rgb(DONKER), "textFormat": wit}, "backgroundColor,textFormat"),
         opmaak(1, TREND_MAANDEN + 1, t0 + 1, t0 + 3, {"numberFormat": {"type": "NUMBER", "pattern": "#,##0"}}, "numberFormat"),
     ]
@@ -184,12 +185,14 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
     req.append({"addChart": {"chart": {"spec": {
         "title": "Zichtbaarheid en kliks, laatste 24 maanden", "fontName": "Inter",
         "hiddenDimensionStrategy": "SHOW_ALL",
-        "basicChart": {"chartType": "LINE", "legendPosition": "BOTTOM_LEGEND", "headerCount": 1,
+        "basicChart": {"chartType": "COMBO", "legendPosition": "BOTTOM_LEGEND", "headerCount": 1,
                        "axis": [{"position": "BOTTOM_AXIS"}, {"position": "LEFT_AXIS", "title": "Vertoningen"},
                                 {"position": "RIGHT_AXIS", "title": "Kliks"}],
                        "domains": [{"domain": bron(t0)}],
-                       "series": [{"series": bron(t0 + 1), "targetAxis": "LEFT_AXIS", "colorStyle": {"rgbColor": _rgb("#784DFF")}},
-                                  {"series": bron(t0 + 2), "targetAxis": "RIGHT_AXIS", "colorStyle": {"rgbColor": _rgb(DONKER)}}]}},
+                       "series": [{"series": bron(t0 + 1), "type": "LINE", "targetAxis": "LEFT_AXIS", "color": _rgb("#784DFF"),
+                                   "lineStyle": {"width": 3}},
+                                  {"series": bron(t0 + 2), "type": "LINE", "targetAxis": "RIGHT_AXIS", "color": _rgb("#E8590C"),
+                                   "lineStyle": {"width": 3}}]}},
         "position": {"overlayPosition": {"anchorCell": {"sheetId": sid, "rowIndex": TREND_RIJ, "columnIndex": 0},
                                          "widthPixels": 1100, "heightPixels": 340}}}}})
     ws.g.sheets_batch_update(ws.id, req)
