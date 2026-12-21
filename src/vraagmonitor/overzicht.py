@@ -10,7 +10,7 @@ from __future__ import annotations
 from vraagmonitor.sheet import kolom
 from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
-VERSIE = "5"
+VERSIE = "7"
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 
@@ -22,16 +22,16 @@ GEEN_RECENTE_ACTIE = '((({AD}="")+({AD}<TODAY()-90))>0)'
 SECTIES = [
     ("Actie nodig", "Dalende vragen, kannibalisatie en vragen waarop de verkeerde pagina rankt. Grootste impact bovenaan.",
      'REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*{GR}', 20,
-     ["Signaal", "Vraag", "Wat te doen", "Groei 12m", "Rankende URL's", "Doelpagina"]),
+     ["Signaal", "Vraag", "Wat te doen", "Groei zichtbaarheid", "Groei kliks", "Rankende URL's", "Doelpagina"]),
     ("Kansen", "Positie 4 tot 15 met genoeg vertoningen: met een kleine verbetering in de top 3.",
      '({S}="Kans")*({ST}<>"Gepauzeerd")*{GR}', 15,
-     ["Signaal", "Vraag", "Wat te doen", "Groei 12m", "Rankende URL's", "Doelpagina"]),
+     ["Signaal", "Vraag", "Wat te doen", "Groei zichtbaarheid", "Groei kliks", "Rankende URL's", "Doelpagina"]),
     ("Gaat goed", "Stijgers en nieuwe zichtbaarheid: leer ervan.",
      'REGEXMATCH({S};"^(Stijger|Nieuw)$")', 10,
-     ["Signaal", "Vraag", "Wat te doen", "Groei 12m", "Rankende URL's", "Doelpagina"]),
+     ["Signaal", "Vraag", "Wat te doen", "Groei zichtbaarheid", "Groei kliks", "Rankende URL's", "Doelpagina"]),
     ("In uitvoering", "Vragen met een actie in de laatste 90 dagen. Het effect verschijnt 90 dagen na de actiedatum.",
      '({AD}<>"")*({AD}>=TODAY()-90)', 15,
-     ["Signaal", "Vraag", "Actie omschrijving", "Effect actie kliks", "Actie", "Actiedatum"]),
+     ["Signaal", "Vraag", "Actie omschrijving", "Effect actie kliks", "Groei zichtbaarheid", "Actie", "Actiedatum"]),
 ]
 TELLERS = [
     ("Actie nodig", 'SUMPRODUCT(REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*{GR})'),
@@ -41,7 +41,11 @@ TELLERS = [
     ("Stabiel", 'COUNTIF({S};"Stabiel")'),
     ("Te weinig data", 'COUNTIF({S};"Weinig data")+COUNTIF({S};"Geen data")'),
 ]
-BREEDTES = [150, 340, 420, 90, 330, 240]
+BREEDTES = [150, 320, 400, 100, 90, 320, 220]
+TREND_RIJ = 7          # titel van de grafiek; de grafiek zelf staat eronder
+SECTIES_VANAF = 26     # eerste sectie onder de grafiek
+TREND_KOL = 9          # kolom I: Maand, J: Vertoningen, K: Kliks (bron van de grafiek)
+TREND_MAANDEN = 24
 DONKER, LICHT = "#1E0032", "#F2EEFF"
 
 
@@ -73,7 +77,12 @@ def _plan(tab: str, kop: list[str], sep: str):
         c = kolom(i + 1)
         cellen[f"{c}4"] = titel
         cellen[f"{c}5"] = "=" + f(formule)
-    rij, secties = 7, []
+    cellen[f"A{TREND_RIJ}"] = "Zichtbaarheid en kliks per maand"
+    cellen[f"B{TREND_RIJ}"] = ("Opgeteld over alle vragen in deze set. Search Console bewaart 16 maanden; "
+                               "de monitor bewaart elke maand, zodat de grafiek doorgroeit tot 24 maanden.")
+    t = kolom(TREND_KOL)
+    cellen[f"{t}1"], cellen[f"{kolom(TREND_KOL + 1)}1"], cellen[f"{kolom(TREND_KOL + 2)}1"] = "Maand", "Vertoningen", "Kliks"
+    rij, secties = SECTIES_VANAF, []
     breed = kolom(len(kop))
     for titel, uitleg, voorwaarde, n, kolommen in SECTIES:
         cellen[f"A{rij}"] = titel
@@ -103,12 +112,13 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
     if not ws.heeft(doel):
         index = ws.tabs[tab].get("index", 0)
         ws.g.sheets_batch_update(ws.id, [{"addSheet": {"properties": {"title": doel, "index": index,
-                                 "gridProperties": {"rowCount": 120, "columnCount": 8, "frozenRowCount": 5}}}}])
+                                 "gridProperties": {"rowCount": 140, "columnCount": 12, "frozenRowCount": 5}}}}])
         ws._laad_meta()
     if not ws.heeft(doel):  # droog draaien
         return
     sid = ws.tabs[doel]["sheetId"]
-    ws.g.sheets_clear(ws.id, f"'{doel}'!A1:H120")
+    ws.zorg_voor_ruimte(doel, 140, 12)
+    ws.g.sheets_clear(ws.id, f"'{doel}'!A1:H140")  # kolom I:K (maandtotalen) blijft staan
     ws.g.sheets_formules(ws.id, [(f"'{doel}'!{a1}", [[w]]) for a1, w in cellen.items()])
 
     def opmaak(r1, r2, c1, c2, fmt, velden):
@@ -122,8 +132,8 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
         {"updateSheetProperties": {"properties": {"sheetId": sid, "tabColorStyle": {"rgbColor": _rgb("#784DFF")},
                                                   "gridProperties": {"frozenRowCount": 5, "hideGridlines": True}},
                                    "fields": "tabColorStyle,gridProperties.frozenRowCount,gridProperties.hideGridlines"}},
-        opmaak(0, 1, 0, 6, {"textFormat": {"fontSize": 18, "bold": True, "foregroundColor": _rgb(DONKER)}}, "textFormat"),
-        opmaak(1, 2, 0, 6, {"textFormat": {"foregroundColor": _rgb("#4B4753")}, "wrapStrategy": "OVERFLOW_CELL"}, "textFormat,wrapStrategy"),
+        opmaak(0, 1, 0, 7, {"textFormat": {"fontSize": 18, "bold": True, "foregroundColor": _rgb(DONKER)}}, "textFormat"),
+        opmaak(1, 2, 0, 7, {"textFormat": {"foregroundColor": _rgb("#4B4753")}, "wrapStrategy": "OVERFLOW_CELL"}, "textFormat,wrapStrategy"),
         opmaak(3, 4, 0, len(TELLERS), {"backgroundColor": _rgb(LICHT), "textFormat": {"bold": True, "foregroundColor": _rgb(DONKER)},
                                        "horizontalAlignment": "CENTER"}, "backgroundColor,textFormat,horizontalAlignment"),
         opmaak(4, 5, 0, len(TELLERS), {"backgroundColor": _rgb(LICHT), "textFormat": {"fontSize": 20, "bold": True,
@@ -134,24 +144,75 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
     for j, b in enumerate(BREEDTES):
         req.append({"updateDimensionProperties": {"range": {"sheetId": sid, "dimension": "COLUMNS", "startIndex": j, "endIndex": j + 1},
                     "properties": {"pixelSize": b}, "fields": "pixelSize"}})
+    breed = len(BREEDTES)
     for titel, rij, n, kolommen in secties:
         r0 = rij - 1  # 0-based rij van de sectietitel
         req += [
             opmaak(r0, r0 + 1, 0, 1, {"textFormat": {"fontSize": 13, "bold": True, "foregroundColor": _rgb(DONKER)}}, "textFormat"),
-            opmaak(r0, r0 + 1, 1, 6, {"textFormat": {"italic": True, "foregroundColor": _rgb("#4B4753")}}, "textFormat"),
-            opmaak(r0 + 1, r0 + 2, 0, 6, {"backgroundColor": _rgb(DONKER), "textFormat": wit}, "backgroundColor,textFormat"),
-            opmaak(r0 + 2, r0 + 2 + n, 0, 6, {"wrapStrategy": "WRAP", "verticalAlignment": "TOP"}, "wrapStrategy,verticalAlignment"),
-            opmaak(r0 + 2, r0 + 2 + n, 3, 4, {"numberFormat": {"type": "NUMBER", "pattern": PCT}}, "numberFormat"),
+            opmaak(r0, r0 + 1, 1, breed, {"textFormat": {"italic": True, "foregroundColor": _rgb("#4B4753")}}, "textFormat"),
+            opmaak(r0 + 1, r0 + 2, 0, breed, {"backgroundColor": _rgb(DONKER), "textFormat": wit, "wrapStrategy": "WRAP"},
+                   "backgroundColor,textFormat,wrapStrategy"),
+            opmaak(r0 + 2, r0 + 2 + n, 0, breed, {"wrapStrategy": "WRAP", "verticalAlignment": "TOP"}, "wrapStrategy,verticalAlignment"),
         ]
-        if kolommen[-1] == "Actiedatum":
-            req.append(opmaak(r0 + 2, r0 + 2 + n, 5, 6, {"numberFormat": {"type": "DATE", "pattern": "dd-mm-yyyy"}}, "numberFormat"))
+        pct = [j for j, kn in enumerate(kolommen) if kn.startswith("Groei") or kn.startswith("Effect")]
+        for j in pct:
+            req.append(opmaak(r0 + 2, r0 + 2 + n, j, j + 1, {"numberFormat": {"type": "NUMBER", "pattern": PCT}}, "numberFormat"))
+            for type_, bg, fg in (("NUMBER_LESS", "#F4CCCC", "#990000"), ("NUMBER_GREATER", "#D9EAD3", "#274E13")):
+                req.append({"addConditionalFormatRule": {"rule": {"ranges": [_bereik(sid, r0 + 2, r0 + 2 + n, j, j + 1)], "booleanRule": {
+                    "condition": {"type": type_, "values": [{"userEnteredValue": "0"}]},
+                    "format": {"backgroundColor": _rgb(bg), "textFormat": {"foregroundColor": _rgb(fg)}}}}}})
+        if "Actiedatum" in kolommen:
+            j = kolommen.index("Actiedatum")
+            req.append(opmaak(r0 + 2, r0 + 2 + n, j, j + 1, {"numberFormat": {"type": "DATE", "pattern": "dd-mm-yyyy"}}, "numberFormat"))
         for tekst, (bg, fg) in SIGNAAL_KLEUR.items():
             req.append({"addConditionalFormatRule": {"rule": {"ranges": [_bereik(sid, r0 + 2, r0 + 2 + n, 0, 1)], "booleanRule": {
                 "condition": {"type": "TEXT_EQ", "values": [{"userEnteredValue": tekst}]},
                 "format": {"backgroundColor": _rgb(bg), "textFormat": {"foregroundColor": _rgb(fg), "bold": True}}}}}})
-        for type_, bg, fg in (("NUMBER_LESS", "#F4CCCC", "#990000"), ("NUMBER_GREATER", "#D9EAD3", "#274E13")):
-            req.append({"addConditionalFormatRule": {"rule": {"ranges": [_bereik(sid, r0 + 2, r0 + 2 + n, 3, 4)], "booleanRule": {
-                "condition": {"type": type_, "values": [{"userEnteredValue": "0"}]},
-                "format": {"backgroundColor": _rgb(bg), "textFormat": {"foregroundColor": _rgb(fg)}}}}}})
+    # grafiek: zichtbaarheid (links) en kliks (rechts) per maand, bron in kolom I:K
+    t0 = TREND_KOL - 1
+    req += [
+        opmaak(TREND_RIJ - 1, TREND_RIJ, 0, 1, {"textFormat": {"fontSize": 13, "bold": True, "foregroundColor": _rgb(DONKER)}}, "textFormat"),
+        opmaak(TREND_RIJ - 1, TREND_RIJ, 1, breed, {"textFormat": {"italic": True, "foregroundColor": _rgb("#4B4753")}}, "textFormat"),
+        opmaak(0, 1, t0, t0 + 3, {"backgroundColor": _rgb(DONKER), "textFormat": wit}, "backgroundColor,textFormat"),
+        opmaak(1, TREND_MAANDEN + 1, t0 + 1, t0 + 3, {"numberFormat": {"type": "NUMBER", "pattern": "#,##0"}}, "numberFormat"),
+    ]
+    req += [{"deleteEmbeddedObject": {"objectId": c}} for c in oud["grafieken"]]
+
+    def bron(c):
+        return {"sourceRange": {"sources": [_bereik(sid, 0, TREND_MAANDEN + 1, c, c + 1)]}}
+
+    req.append({"addChart": {"chart": {"spec": {
+        "title": "Zichtbaarheid en kliks, laatste 24 maanden", "fontName": "Inter",
+        "hiddenDimensionStrategy": "SHOW_ALL",
+        "basicChart": {"chartType": "LINE", "legendPosition": "BOTTOM_LEGEND", "headerCount": 1,
+                       "axis": [{"position": "BOTTOM_AXIS"}, {"position": "LEFT_AXIS", "title": "Vertoningen"},
+                                {"position": "RIGHT_AXIS", "title": "Kliks"}],
+                       "domains": [{"domain": bron(t0)}],
+                       "series": [{"series": bron(t0 + 1), "targetAxis": "LEFT_AXIS", "colorStyle": {"rgbColor": _rgb("#784DFF")}},
+                                  {"series": bron(t0 + 2), "targetAxis": "RIGHT_AXIS", "colorStyle": {"rgbColor": _rgb(DONKER)}}]}},
+        "position": {"overlayPosition": {"anchorCell": {"sheetId": sid, "rowIndex": TREND_RIJ, "columnIndex": 0},
+                                         "widthPixels": 1100, "heightPixels": 340}}}}})
     ws.g.sheets_batch_update(ws.id, req)
     ws.zet_layout(doel, VERSIE)
+
+
+def schrijf_trend(ws, tab: str, reeks: list[tuple[str, int, int]]) -> None:
+    """Maandtotalen bijwerken. Oudere maanden die Search Console niet meer geeft, blijven staan."""
+    doel = naam(tab)
+    if not ws.heeft(doel):
+        return
+    t, e = kolom(TREND_KOL), kolom(TREND_KOL + 2)
+    bestaand = ws.g.sheets_get(ws.id, f"'{doel}'!{t}2:{e}{TREND_MAANDEN + 40}")
+
+    def getal(x) -> int:
+        cijfers = "".join(c for c in str(x) if c.isdigit())
+        return int(cijfers) if cijfers else 0
+
+    maanden = {r[0]: (getal(r[1]) if len(r) > 1 else 0, getal(r[2]) if len(r) > 2 else 0)
+               for r in bestaand if r and len(str(r[0])) == 7}
+    for m, v, k in reeks:
+        maanden[m] = (v, k)
+    rijen = [[m, v, k] for m, (v, k) in sorted(maanden.items())][-TREND_MAANDEN:]
+    ws.g.sheets_clear(ws.id, f"'{doel}'!{t}2:{e}{TREND_MAANDEN + 40}")
+    if rijen:
+        ws.g.sheets_put(ws.id, f"'{doel}'!{t}2:{e}{len(rijen) + 1}", rijen)

@@ -25,7 +25,7 @@ from vraagmonitor.gsc import VENSTER, Meting, Rapporten, laatste_dag, maanden, p
 from vraagmonitor import overzicht
 from vraagmonitor.matcher import Matcher, key, query_regex
 from vraagmonitor.sheet import Werksheet, datum_serieel
-from vraagmonitor.signalen import bepaal, delta, groei, wat_te_doen
+from vraagmonitor.signalen import bepaal, delta, wat_te_doen
 from vraagmonitor.tabel import Tabel
 
 NL = ZoneInfo("Europe/Amsterdam")
@@ -239,6 +239,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
         return status
 
     matcher = Matcher({eerste_met_sleutel[k]: k for k in eerste_met_sleutel})
+    bronnen = set(eerste_met_sleutel.values())
     rapporten = Rapporten(google, cfg.gsc_property, query_regex([r.get("Vraag") for r in actief]), matcher)
     try:
         metingen = {naam: rapporten.meet(s, e, met_paginas=(naam == "nu")) for naam, (s, e) in vensters(vandaag).items()}
@@ -291,7 +292,8 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
         o: dict[str, object] = {
             "Signaal": signaal, "Toelichting": uitleg,
             "Wat te doen": wat_te_doen(signaal, uitleg, top, doel, nu.positie if nu else None, vol),
-            "Groei 12m": groei(m, "12m"), "Groei 3m": groei(m, "3m"),
+            "Groei zichtbaarheid": delta(nu.vertoningen if nu else 0, m["12m"].vertoningen if m["12m"] else 0),
+            "Groei kliks": delta(nu.kliks if nu else 0, m["12m"].kliks if m["12m"] else 0),
             "Impact": max(nu.vertoningen if nu else 0, m["12m"].vertoningen if m["12m"] else 0, vol or 0),
             "Vertoningen 28d": nu.vertoningen if nu else 0,
             "Kliks 28d": nu.kliks if nu else 0,
@@ -346,6 +348,9 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
     tabel.schrijf_uitvoer(uitvoer)
     tabel.zet_getalnotatie()
     overzicht.bouw(ws, cfg.tab, tabel.kop)
+    trend = [(naam, sum(x.vertoningen for k, x in pm.items() if k in bronnen), sum(x.kliks for k, x in pm.items() if k in bronnen))
+             for naam, pm in per_maand]
+    overzicht.schrijf_trend(ws, cfg.tab, trend)
     status.api_calls = rapporten.api_calls
     if len(actiecache) >= MAX_ACTIEVENSTERS:
         status.melding = "Niet alle acties gemeten; de rest volgt bij de volgende run"

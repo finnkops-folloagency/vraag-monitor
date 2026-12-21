@@ -105,6 +105,12 @@ class FakeGoogle:
         for r in reqs:
             if "addSheet" in r:
                 self.sheets[sid][r["addSheet"]["properties"]["title"]] = []
+            elif "deleteDimension" in r:
+                d = r["deleteDimension"]["range"]
+                titel = list(self.sheets[sid])[d["sheetId"]]
+                for rij in self.sheets[sid][titel]:
+                    if len(rij) > d["startIndex"]:
+                        del rij[d["startIndex"]:d["endIndex"]]
             elif "moveDimension" in r:
                 m = r["moveDimension"]
                 titel = list(self.sheets[sid])[m["source"]["sheetId"]]

@@ -35,8 +35,9 @@ class Werksheet:
         meta = self.g.sheets_opmaak(self.id)
         for s in meta.get("sheets", []):
             if s["properties"]["title"] == tab:
-                return {"regels": len(s.get("conditionalFormats", [])), "groepen": s.get("columnGroups", [])}
-        return {"regels": 0, "groepen": []}
+                return {"regels": len(s.get("conditionalFormats", [])), "groepen": s.get("columnGroups", []),
+                        "grafieken": [c["chartId"] for c in s.get("charts", [])]}
+        return {"regels": 0, "groepen": [], "grafieken": []}
 
     def layout(self, tab: str) -> str:
         sid = self.tabs.get(tab, {}).get("sheetId")

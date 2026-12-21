@@ -49,15 +49,6 @@ ACTIE_NODIG = ("Daler", "Kannibalisatie", "Doelpagina rankt niet")
 GAAT_GOED = ("Stijger", "Nieuw")
 
 
-def groei(m: dict[str, Meting | None], venster: str):
-    """Groei op dezelfde maatstaf als de signalen: kliks als die er zijn, anders vertoningen."""
-    nu, toen = m.get("nu"), m.get(venster)
-    kn, kt = (nu.kliks if nu else 0), (toen.kliks if toen else 0)
-    if max(kn, kt, (m["12m"].kliks if m.get("12m") else 0)) >= 10:
-        return delta(kn, kt)
-    return delta(nu.vertoningen if nu else 0, toen.vertoningen if toen else 0)
-
-
 def wat_te_doen(signaal: str, uitleg: str, top: str, doel: str, positie, zoekvolume) -> str:
     """Eén zin: wat de consultant nu doet, met de reden erachter."""
     pos = f"positie {_fmt(positie)}" if isinstance(positie, float) else ""

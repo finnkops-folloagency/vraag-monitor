@@ -36,8 +36,9 @@ KERN: list[Kolom] = [
           "Stijger en Nieuw gaan goed. Stabiel, Weinig data en Geen data: niets te doen."),
     Kolom("Vraag", True, 340, "", "De zoekvraag zoals mensen hem stellen."),
     Kolom("Wat te doen", False, 380, "", "Concrete volgende stap voor deze vraag, met de reden in cijfers."),
-    Kolom("Groei 12m", False, 85, PCT, "Kliks (of vertoningen als er weinig kliks zijn) t.o.v. dezelfde 28 dagen een jaar eerder. Seizoensvrij."),
-    Kolom("Groei 3m", False, 85, PCT, "Zelfde maatstaf t.o.v. 3 maanden eerder: de recente richting."),
+    Kolom("Groei zichtbaarheid", False, 100, PCT, "Vertoningen in Google, inclusief AI Overviews en AI Mode (Search Console telt die mee), "
+          "laatste 28 dagen t.o.v. dezelfde 28 dagen een jaar eerder. Seizoensvrij."),
+    Kolom("Groei kliks", False, 90, PCT, "Kliks, laatste 28 dagen t.o.v. dezelfde 28 dagen een jaar eerder."),
     Kolom("Positie", False, 70, "0.0", "Gemiddelde positie in Google, laatste 28 dagen."),
     Kolom("Rankende URL's", False, 330, "", "Pagina's waarmee je nu op deze vraag gevonden wordt, met hun aandeel."),
     Kolom("Doelpagina", True, 240, "", "Pad of URL van de pagina waar het antwoord hoort. Vul in: dan ziet de monitor of de juiste pagina rankt."),
@@ -86,7 +87,8 @@ DETAILS: list[Kolom] = [
     Kolom("Bijgewerkt op", False, 100, "dd-mm-yyyy", "Laatste meting door de monitor."),
 ]
 KOLOMMEN: list[Kolom] = KERN + JOUW_ACTIE + DETAILS
-LAYOUT_VERSIE = "2"
+LAYOUT_VERSIE = "3"
+OBSOLEET = ["Groei 12m", "Groei 3m"]  # kolommen van een eerdere versie die de monitor weghaalt
 RUIS = ["Geen data", "Weinig data", "Gepauzeerd", "Variant"]  # standaard weggefilterd
 NAMEN = [k.naam for k in KOLOMMEN]
 INVOER = {k.naam for k in KOLOMMEN if k.invoer}
@@ -153,7 +155,7 @@ def opmaak_verzoeken(sid: int, kop: list[str]) -> list[dict]:
                 "condition": {"type": "TEXT_EQ", "values": [{"userEnteredValue": tekst}]},
                 "format": {"backgroundColor": _rgb(bg), "textFormat": {"foregroundColor": _rgb(fg), "bold": True}}}}}})
     for naam in kop:
-        if "Δ" in naam or naam in ("Effect actie kliks", "Groei 12m", "Groei 3m"):
+        if "Δ" in naam or naam in ("Effect actie kliks", "Groei zichtbaarheid", "Groei kliks"):
             c = idx[naam]
             for type_, bg, fg in (("NUMBER_LESS", "#F4CCCC", "#990000"), ("NUMBER_GREATER", "#D9EAD3", "#274E13")):
                 req.append({"addConditionalFormatRule": {"rule": {"ranges": [_bereik(sid, 1, None, c, c + 1)], "booleanRule": {
@@ -231,7 +233,12 @@ class Tabel:
         """Zet de kolommen in de vaste volgorde (kern, jouw actie, details) en maakt de opmaak opnieuw.
         Gegevens verhuizen mee met hun kolom; eigen kolommen van de gebruiker komen achteraan."""
         sid = self.ws.tabs[self.tab]["sheetId"]
-        kop, req = list(self.kop), []
+        kop, req = list(self.kop), [{"clearBasicFilter": {"sheetId": sid}}]
+        for naam in OBSOLEET:
+            if naam in kop:
+                i = kop.index(naam)
+                req.append({"deleteDimension": {"range": {"sheetId": sid, "dimension": "COLUMNS", "startIndex": i, "endIndex": i + 1}}})
+                kop.pop(i)
         for doel, naam in enumerate(NAMEN):
             i = kop.index(naam)
             if i != doel:
@@ -241,7 +248,6 @@ class Tabel:
         oud = self.ws.opmaak_info(self.tab)
         req += [{"deleteConditionalFormatRule": {"sheetId": sid, "index": 0}} for _ in range(oud["regels"])]
         req += [{"deleteDimensionGroup": {"range": g["range"]}} for g in oud["groepen"]]
-        req.append({"clearBasicFilter": {"sheetId": sid}})
         req += opmaak_verzoeken(sid, kop)
         self.ws.g.sheets_batch_update(self.ws.id, req)
         self.ws.zet_layout(self.tab, LAYOUT_VERSIE)

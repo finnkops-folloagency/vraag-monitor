@@ -156,16 +156,19 @@ def test_datums():
 
 
 def test_oude_indeling_wordt_omgezet_en_actietabblad_gemaakt():
-    oude_kop = ["Vraag-ID", "Vraag", "Zoekvolume", "Cluster", "Doelpagina", "Prioriteit", "Status", "Actiedatum",
+    oude_kop = ["Groei 12m", "Vraag-ID", "Vraag", "Zoekvolume", "Cluster", "Doelpagina", "Prioriteit", "Status", "Actiedatum",
                 "Actie", "Actie omschrijving", "Signaal", "Toelichting", "Vertoningen 28d"]
     g = FakeGoogle(gsc(), {"S": {"Blad1": [["x"]], "Vraag-monitor": [oude_kop,
-                   ["V00001", "Welke hengel voor snoek?", "500", "Hengels", "/vishengels/", "1", "Actief", "", "", "", "", "", ""]]}}, ga())
+                   ["-50%", "V00001", "Welke hengel voor snoek?", "500", "Hengels", "/vishengels/", "1", "Actief", "", "", "", "", "", ""]]}}, ga())
     draai_set(cfg(), g, VANDAAG)
     kop = g.sheets["S"]["Vraag-monitor"][0]
     assert kop[:len(NAMEN)] == list(NAMEN)
     r = rij_dict(g, 2)
     assert r["Vraag-ID"] == "V00001" and r["Doelpagina"] == "/vishengels/" and r["Cluster"] == "Hengels"
     assert r["Signaal"] == "Daler" and r["Wat te doen"].startswith("Herstellen") and r["Impact"] == 500
-    assert "Vraag-monitor acties" in g.sheets["S"]
+    assert "Vraag-monitor acties" in g.sheets["S"] and "Groei 12m" not in kop
+    assert r["Groei zichtbaarheid"] == 0.0 and r["Groei kliks"] == -0.7
+    trend = [x for x in g.sheets["S"]["Vraag-monitor acties"] if len(x) > 10 and str(x[8])[:2] == "20"]
+    assert trend and trend[-1][8] == "2026-11" and sum(x[9] for x in trend) > 0
     f = "".join(v for v in g.formules.values() if str(v).startswith("="))
     assert "ARRAY_CONSTRAIN(CHOOSECOLS(SORT(FILTER('Vraag-monitor'!A2:" in f and "," not in f
