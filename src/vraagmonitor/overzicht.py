@@ -10,7 +10,7 @@ from __future__ import annotations
 from vraagmonitor.sheet import kolom
 from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
-VERSIE = "4"
+VERSIE = "5"
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 
@@ -123,7 +123,7 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
                                                   "gridProperties": {"frozenRowCount": 5, "hideGridlines": True}},
                                    "fields": "tabColorStyle,gridProperties.frozenRowCount,gridProperties.hideGridlines"}},
         opmaak(0, 1, 0, 6, {"textFormat": {"fontSize": 18, "bold": True, "foregroundColor": _rgb(DONKER)}}, "textFormat"),
-        opmaak(1, 2, 0, 6, {"textFormat": {"foregroundColor": _rgb("#4B4753")}, "wrapStrategy": "CLIP"}, "textFormat,wrapStrategy"),
+        opmaak(1, 2, 0, 6, {"textFormat": {"foregroundColor": _rgb("#4B4753")}, "wrapStrategy": "OVERFLOW_CELL"}, "textFormat,wrapStrategy"),
         opmaak(3, 4, 0, len(TELLERS), {"backgroundColor": _rgb(LICHT), "textFormat": {"bold": True, "foregroundColor": _rgb(DONKER)},
                                        "horizontalAlignment": "CENTER"}, "backgroundColor,textFormat,horizontalAlignment"),
         opmaak(4, 5, 0, len(TELLERS), {"backgroundColor": _rgb(LICHT), "textFormat": {"fontSize": 20, "bold": True,
