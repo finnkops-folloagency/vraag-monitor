@@ -168,4 +168,4 @@ def test_oude_indeling_wordt_omgezet_en_actietabblad_gemaakt():
     assert r["Signaal"] == "Daler" and r["Wat te doen"].startswith("Herstellen") and r["Impact"] == 500
     assert "Vraag-monitor acties" in g.sheets["S"]
     f = "".join(v for v in g.formules.values() if str(v).startswith("="))
-    assert "TAKE(CHOOSECOLS(SORT(FILTER('Vraag-monitor'!A2:" in f and "," not in f
+    assert "ARRAY_CONSTRAIN(CHOOSECOLS(SORT(FILTER('Vraag-monitor'!A2:" in f and "," not in f

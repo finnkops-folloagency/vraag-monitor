@@ -10,7 +10,7 @@ from __future__ import annotations
 from vraagmonitor.sheet import kolom
 from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
-VERSIE = "3"
+VERSIE = "4"
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 
@@ -83,8 +83,9 @@ def _plan(tab: str, kop: list[str], sep: str):
         nrs = ";".join(str(kop.index(kn) + 1) for kn in kolommen)
         bron = f"{q}!A2:{breed}"
         cond = voorwaarde.format(**vars_)
-        impact = k("Impact")
-        formule = (f'=IFERROR(TAKE(CHOOSECOLS(SORT(FILTER({bron};{cond});FILTER({impact};{cond});FALSE);{nrs});{n});'
+        impact = kop.index("Impact") + 1
+        # ARRAY_CONSTRAIN in plaats van TAKE: TAKE bestaat niet in elke Sheets-versie
+        formule = (f'=IFERROR(ARRAY_CONSTRAIN(CHOOSECOLS(SORT(FILTER({bron};{cond});{impact};FALSE);{nrs});{n};{len(kolommen)});'
                    f'"Niets in deze lijst.")')
         cellen[f"A{rij + 2}"] = formule.replace(";", sep)
         secties.append((titel, rij, n, kolommen))
