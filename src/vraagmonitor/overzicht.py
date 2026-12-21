@@ -10,7 +10,7 @@ from __future__ import annotations
 from vraagmonitor.sheet import kolom
 from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
-VERSIE = "2"
+VERSIE = "3"
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 
@@ -34,8 +34,8 @@ SECTIES = [
      ["Signaal", "Vraag", "Actie omschrijving", "Effect actie kliks", "Actie", "Actiedatum"]),
 ]
 TELLERS = [
-    ("Actie nodig", 'SUMPRODUCT(REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*({AD}<TODAY()-90))'),
-    ("Kansen", 'SUMPRODUCT(({S}="Kans")*({ST}<>"Gepauzeerd")*({AD}<TODAY()-90))'),
+    ("Actie nodig", 'SUMPRODUCT(REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*{GR})'),
+    ("Kansen", 'SUMPRODUCT(({S}="Kans")*({ST}<>"Gepauzeerd")*{GR})'),
     ("Gaat goed", 'SUMPRODUCT(REGEXMATCH({S};"^(Stijger|Nieuw)$"))'),
     ("In uitvoering", 'COUNTIF({AD};">="&(TODAY()-90))'),
     ("Stabiel", 'COUNTIF({S};"Stabiel")'),
