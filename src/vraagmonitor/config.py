@@ -32,6 +32,7 @@ class SetConfig:
     aangemaakt: str = ""
     # drempels voor signalen
     min_vertoningen: int = 20
+    min_basis: int = 100          # vertoningen per 28 dagen in de vergelijkperiode voor Daler/Stijger
     daling: float = -0.20
     stijging: float = 0.30
     positie_verschil: float = 3.0
@@ -40,6 +41,8 @@ class SetConfig:
     kans_tot: float = 15.0
     acties_na_dagen: int = 90
     historie_maanden: int = 16
+    periode: str = ""             # standaardvergelijking uit de artifact; de keuzelijst in het actietabblad wint
+    content_check_max: int = 150  # pagina's per run voor de content-check
 
     @property
     def import_tab(self) -> str:

@@ -28,6 +28,7 @@ def gsc():
         (NU, "welke hengel voor snoek", SITE + "/vishengels/", 300, 12, 6.0),
         (JAAR, "welke hengel voor snoek", SITE + "/vishengels/", 300, 40, 2.0),
         (NU, "wat is een goede bellyboat motor", SITE + "/x/", 999, 99, 1.0),
+        (NU, "bellyboat kopen", SITE + "/bellyboats/", 200, 30, 2.0),       # ander zoekwoord op dezelfde pagina
     ]
 
 
@@ -54,8 +55,13 @@ def rij_dict(g, nr):
 def test_matcher_en_vensters():
     m = Matcher({"A": "Wat is een goede bellyboat?"})
     assert m.ids("wat is goede bellyboat") == ["A"] and m.ids("wat is een goede bellyboat motor") == []
-    assert key("Hoe oud wordt een karper?") != key("hoe oud worden karpers")
-    assert re.search(query_regex(["Wat is x?"]), "wat kost dat") and not re.search(query_regex(["Wat is x?"]), "bellyboat")
+    # varianten: zonder vraagwoorden, meervoud, volgorde, tikfout, los/aaneen
+    assert key("Hoe oud wordt een karper?") == key("hoe oud worden karpers") == key("karper oud")
+    for q in ("goede bellyboat", "goede bellyboot", "goede belly boat", "bellyboat goede?"):
+        assert m.ids(q) == ["A"], q
+    assert m.ids("bellyboat kopen") == [] and m.ids("goede boot") == []
+    rx = query_regex(["Wat is een goede bellyboat?"])
+    assert re.search(rx, "goede bellyboat") and re.search(rx, "wat is een bellyboat") and not re.search(rx, "karper")
     assert vensters(VANDAAG)["nu"] == (date(2026, 11, 17), date(2026, 12, 14))
     assert [m[0] for m in maanden(VANDAAG)][-1] == "2026-11" and len(maanden(VANDAAG)) == 15
     assert pad("https://x.nl/a/?b=1") == "/a/" and pad("a/") == "/a/"
@@ -76,7 +82,11 @@ def test_nieuwe_set_maakt_tabblad_en_importeert():
     assert a["Vertoningen Δ% 12m"] == 1.0 and a["Kliks Δ% 12m"] == -0.2
     assert a["Signaal"] == "Kannibalisatie" and "/blog/bellyboat-kopen/ 40%" in a["Toelichting"]
     assert a["Top-URL"] == "/bellyboats/" and a["Aantal URL's"] == 2
-    assert a["Sessies top-URL 28d"] == 80 and a["Omzet top-URL 28d"] == 1200.0 and a["Omzet top-URL Δ% 12m"] == 1.0
+    assert a["Sessies top-URL"] == 80 and a["Omzet top-URL"] == 1200.0 and a["Omzet top-URL Δ%"] == 1.0
+    # omzet per vraag: de helft van de kliks op /bellyboats/ komt van deze vraag
+    assert a["Omzet vraag (geschat)"] == 600.0
+    assert a["Gematchte zoekopdrachten"].startswith("2: wat is een goede bellyboat (600) | wat is goede bellyboat (400)")
+    assert a["Vergelijking"] == "28 dagen t.o.v. vorig jaar" and a["Vertoningen vergelijkperiode"] == 500
     assert a["Vertoningen per maand"].split("; ")[3] == "500" and a["Vertoningen per maand"].split("; ")[8] == "100"
     assert b["Signaal"] == "Daler" and "Kliks -70%" in b["Toelichting"] and "positie 2,0 → 6,0" in b["Toelichting"]
     s = g.status("S", "fsxl")
@@ -112,7 +122,7 @@ def test_invoer_blijft_staan_en_acties_worden_gemeten():
     n = len(g.calls)
     draai_set(cfg(), g, VANDAAG)
     assert len(rij_dict(g, 2)["Actiehistorie"].split("\n")) == 1
-    assert len(g.calls) - n == 5 + 15                                                # geen actievensters meer
+    assert len(g.calls) - n == 5 + 15 + 3      # geen actievensters meer; +1 pagina's vergelijkperiode, +2 kliks per pagina
 
 
 def test_nieuwe_actie_voegt_regel_toe_aan_historie():

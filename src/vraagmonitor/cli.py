@@ -21,6 +21,7 @@ import yaml
 
 from vraagmonitor.google import GoogleClient
 from vraagmonitor.kluis import VERLOPEN, Kluis
+from vraagmonitor.content import haal_op
 from vraagmonitor.monitor import Status, draai_set, instellingen_uit_sheet, is_nieuw_werk, status_rij, vind_sets
 
 PARALLEL = 4  # sets tegelijk; elke set heeft zijn eigen verbinding
@@ -125,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     def meet(taak):
         s, rij, g = taak
         try:
-            return s, rij, draai_set(s, g), False
+            return s, rij, draai_set(s, g, content_haal=haal_op), False
         except Exception as e:  # één set mag de rest niet stoppen
             st = Status(s.id)
             st.melding = foutmelding(e)

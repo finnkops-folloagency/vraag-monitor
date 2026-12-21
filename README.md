@@ -29,7 +29,15 @@ Elke kop heeft een notitie met de definitie. De monitor schrijft nooit in paarse
 
 **Acties:** vul Actiedatum, Actie en omschrijving in. De monitor meet kliks en positie in de 28 dagen ervoor en in de 28 dagen tot 90 dagen erna. Een nieuwe actie later? Overschrijf de drie velden; de vorige blijft met zijn effect in *Actiehistorie*.
 
-**Koppeling zoekopdracht en vraag:** een zoekopdracht telt mee als hij na normalisatie dezelfde woorden heeft als de vraag (hoofdletters, leestekens en lidwoorden tellen niet). Search Console laat zeldzame zoekopdrachten weg, dus lange vragen hebben vaak geen data.
+**Koppeling zoekopdracht en vraag:** een zoekopdracht telt mee als hij dezelfde kernwoorden heeft als de vraag. Vraagwoorden, hulpwerkwoorden, lidwoorden, leestekens, meervoud en woordvolgorde tellen niet; één tikfout per woord (vanaf 5 letters) en los of aaneen schrijven ook niet. Een extra of ontbrekend kernwoord wel: dat is een andere vraag. Elke zoekopdracht telt bij hoogstens één vraag. Kolom *Gematchte zoekopdrachten* laat zien welke zijn meegeteld. Search Console laat zeldzame zoekopdrachten anoniem weg; die zijn per vraag niet terug te halen.
+
+**Vergelijking kiezen:** bovenaan het actietabblad (cel B3): 28 dagen, 3 maanden of de vorige maand, t.o.v. vorig jaar of de periode ervoor. De volgende meting rekent Groei, Signaal en omzet daarmee. Cel C3 filtert de tellers en lijsten direct op cluster.
+
+**Drempel:** Daler en Stijger pas als de vergelijkperiode minstens 100 vertoningen per 28 dagen had (`min_basis`). 22 → 4 is ruis.
+
+**Omzet per vraag (geschat):** de GA4-omzet van elke pagina waarmee je op de vraag rankt, verdeeld naar het aandeel van de vraag in de organische kliks van die pagina (Search Console, inclusief anonieme zoekopdrachten). Omzet top-URL blijft staan voor de hele pagina.
+
+**Content-check:** bij Daler, Kans, Kannibalisatie en Doelpagina rankt niet leest de monitor de doelpagina (anders de Top-URL) en zet in *Wat te doen* concreet wat er herschreven moet worden: ontbrekende kop met de vraag, te lang of te kort antwoord onder de kop, kernwoorden die niet op de pagina of in de eerste zin staan, noindex, canonical, oude wijzigingsdatum, FAQ-schema. Alleen regels op de HTML, geen AI-kosten. Maximaal 150 pagina's per set per run. Advies alleen voor vragen die ooit vertoningen hadden.
 
 ## Hoe het werkt
 
@@ -68,6 +76,5 @@ Search Console-, Sheets- en GA4-API: gratis binnen de quota. Cloud Run: gratis b
 
 ## Roadmap
 
-1. **SERP-posities** voor vragen zonder Search Console-data, plus AI Overview-bronnen.
+1. **PAA en AI-overview apart meten** (staat de klant in het PAA-blok of als bron in de AI-overview, en wie wel): vraagt een SERP-API zoals DataForSEO (ca. $0,004 per vraag). Google zelf scrapen vanuit GitHub wordt geblokkeerd.
 2. **GEO:** mentions en citaties in ChatGPT, Perplexity en Gemini. Nieuwe kolommen komen vanzelf rechts in bestaande tabbladen.
-3. **Omzet per vraag** verfijnen: de omzet van de Top-URL verdelen naar aandeel kliks.

@@ -7,39 +7,45 @@ zet het tabblad alleen neer (en opnieuw bij een nieuwe indeling).
 
 from __future__ import annotations
 
+from vraagmonitor.gsc import PERIODES
 from vraagmonitor.sheet import kolom
 from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
-VERSIE = "9"
+ALLE_CLUSTERS = "Alle clusters"
+KEUZE_PERIODE, KEUZE_CLUSTER = "B3", "C3"   # keuzelijsten bovenaan het actietabblad
+
+VERSIE = "10"
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 
 # Een lege Actiedatum is in Sheets soms een lege tekst, en tekst is groter dan elk getal:
 # daarom expliciet op "" testen.
 GEEN_RECENTE_ACTIE = '((({AD}="")+({AD}<TODAY()-90))>0)'
+# Clusterfilter uit de keuzelijst in C3: leeg of "Alle clusters" = alles.
+IN_CLUSTER = '((($C$3="' + ALLE_CLUSTERS + '")+($C$3="")+({CL}=$C$3))>0)'
 
 # (titel, uitleg, filter, aantal rijen, kolommen uit het hoofdtabblad)
 SECTIES = [
     ("Actie nodig", "Dalende vragen, kannibalisatie en vragen waarop de verkeerde pagina rankt. Grootste impact bovenaan.",
-     'REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*{GR}', 20,
+     'REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*{GR}*{IC}', 20,
      ["Signaal", "Vraag", "Wat te doen", "Groei zichtbaarheid", "Groei kliks", "Rankende URL's", "Doelpagina"]),
     ("Kansen", "Positie 4 tot 15 met genoeg vertoningen: met een kleine verbetering in de top 3.",
-     '({S}="Kans")*({ST}<>"Gepauzeerd")*{GR}', 15,
+     '({S}="Kans")*({ST}<>"Gepauzeerd")*{GR}*{IC}', 15,
      ["Signaal", "Vraag", "Wat te doen", "Groei zichtbaarheid", "Groei kliks", "Rankende URL's", "Doelpagina"]),
     ("Gaat goed", "Stijgers en nieuwe zichtbaarheid: leer ervan.",
-     'REGEXMATCH({S};"^(Stijger|Nieuw)$")', 10,
+     'REGEXMATCH({S};"^(Stijger|Nieuw)$")*{IC}', 10,
      ["Signaal", "Vraag", "Wat te doen", "Groei zichtbaarheid", "Groei kliks", "Rankende URL's", "Doelpagina"]),
     ("In uitvoering", "Vragen met een actie in de laatste 90 dagen. Het effect verschijnt 90 dagen na de actiedatum.",
-     '({AD}<>"")*({AD}>=TODAY()-90)', 15,
+     '({AD}<>"")*({AD}>=TODAY()-90)*{IC}', 15,
      ["Signaal", "Vraag", "Actie omschrijving", "Effect actie kliks", "Groei zichtbaarheid", "Actie", "Actiedatum"]),
 ]
 TELLERS = [
-    ("Actie nodig", 'SUMPRODUCT(REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*{GR})'),
-    ("Kansen", 'SUMPRODUCT(({S}="Kans")*({ST}<>"Gepauzeerd")*{GR})'),
-    ("Gaat goed", 'SUMPRODUCT(REGEXMATCH({S};"^(Stijger|Nieuw)$"))'),
-    ("In uitvoering", 'COUNTIF({AD};">="&(TODAY()-90))'),
-    ("Stabiel", 'COUNTIF({S};"Stabiel")'),
-    ("Te weinig data", 'COUNTIF({S};"Weinig data")+COUNTIF({S};"Geen data")'),
+    ("Actie nodig", 'SUMPRODUCT(REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*{GR}*{IC})'),
+    ("Kansen", 'SUMPRODUCT(({S}="Kans")*({ST}<>"Gepauzeerd")*{GR}*{IC})'),
+    ("Gaat goed", 'SUMPRODUCT(REGEXMATCH({S};"^(Stijger|Nieuw)$")*{IC})'),
+    ("In uitvoering", 'SUMPRODUCT(({AD}<>"")*({AD}>=TODAY()-90)*{IC})'),
+    ("Stabiel", 'SUMPRODUCT(({S}="Stabiel")*{IC})'),
+    ("Te weinig data", 'SUMPRODUCT(REGEXMATCH({S};"^(Weinig data|Geen data)$")*{IC})'),
 ]
 BREEDTES = [150, 320, 400, 100, 90, 320, 220]
 TREND_RIJ = 7          # titel van de grafiek; de grafiek zelf staat eronder
@@ -61,8 +67,9 @@ def _plan(tab: str, kop: list[str], sep: str):
         c = kolom(kop.index(n) + 1)
         return f"{q}!{c}2:{c}"
 
-    vars_ = {"S": k("Signaal"), "ST": k("Status"), "AD": k("Actiedatum"), "ACTIE": ACTIE}
+    vars_ = {"S": k("Signaal"), "ST": k("Status"), "AD": k("Actiedatum"), "CL": k("Cluster"), "ACTIE": ACTIE}
     vars_["GR"] = GEEN_RECENTE_ACTIE.format(**vars_)
+    vars_["IC"] = IN_CLUSTER.format(**vars_)
 
     def f(s: str) -> str:
         s = s.format(**vars_)
@@ -72,6 +79,7 @@ def _plan(tab: str, kop: list[str], sep: str):
         "A1": "Wat vraagt nu aandacht",
         "A2": f('="Vragen in " & COUNTA({S}) & " · laatste meting " & TEXT(MAX(' + k("Bijgewerkt op") + ');"dd-mm-yyyy") & '
                 '" · Zet een Actiedatum in het tabblad ' + tab + ' zodra je iets aanpast: de vraag schuift dan naar In uitvoering."'),
+        "A3": "Vergelijking en cluster ▸",
     }
     for i, (titel, formule) in enumerate(TELLERS):
         c = kolom(i + 1)
@@ -229,3 +237,42 @@ def schrijf_trend(ws, tab: str, reeks: list[tuple[str, int, int]]) -> None:
     ws.g.sheets_clear(ws.id, f"'{doel}'!{t}2:{e}{TREND_MAANDEN + 40}")
     if rijen:
         ws.g.sheets_put(ws.id, f"'{doel}'!{t}2:{e}{len(rijen) + 1}", rijen)
+
+
+def lees_keuzes(ws, tab: str) -> tuple[str, str]:
+    """De vergelijking en het cluster die de consultant bovenaan het actietabblad koos."""
+    doel = naam(tab)
+    if not ws.heeft(doel):
+        return "", ""
+    r = (ws.g.sheets_get(ws.id, f"'{doel}'!{KEUZE_PERIODE}:{KEUZE_CLUSTER}") or [[]])[0]
+    return (str(r[0]).strip() if r else ""), (str(r[1]).strip() if len(r) > 1 else "")
+
+
+def zet_keuzes(ws, tab: str, periode: str, clusters: list[str], cluster: str = "") -> None:
+    """Keuzelijsten bovenaan het actietabblad, elke run opnieuw (de clusterlijst groeit mee)."""
+    doel = naam(tab)
+    if not ws.heeft(doel):
+        return
+    sid = ws.tabs[doel]["sheetId"]
+    cluster = cluster if cluster in clusters else ALLE_CLUSTERS
+    ws.g.sheets_put(ws.id, f"'{doel}'!{KEUZE_PERIODE}:{KEUZE_CLUSTER}", [[periode, cluster]])
+
+    def lijst(c: int, waarden: list[str], notitie: str) -> list[dict]:
+        return [
+            {"setDataValidation": {"range": _bereik(sid, 2, 3, c, c + 1), "rule": {
+                "condition": {"type": "ONE_OF_LIST", "values": [{"userEnteredValue": w} for w in waarden]},
+                "strict": True, "showCustomUi": True}}},
+            {"repeatCell": {"range": _bereik(sid, 2, 3, c, c + 1), "cell": {"note": notitie, "userEnteredFormat": {
+                "backgroundColor": _rgb("#EDE7FF"), "textFormat": {"bold": True, "foregroundColor": _rgb("#351C75")},
+                "borders": {"bottom": {"style": "SOLID_MEDIUM", "color": _rgb("#784DFF")}}}},
+                "fields": "note,userEnteredFormat(backgroundColor,textFormat,borders)"}},
+        ]
+
+    req = lijst(1, list(PERIODES), "Waarmee vergelijk je? Na de volgende meting (elke nacht om 05:00) rekent de monitor "
+                                   "Groei, Signaal en omzet opnieuw uit met deze vergelijking.")
+    req += lijst(2, [ALLE_CLUSTERS] + clusters[:490], "Filter de tellers en lijsten op één cluster. Werkt direct. "
+                                                    "Clusters komen uit de kolom Cluster in het hoofdtabblad.")
+    req.append({"repeatCell": {"range": _bereik(sid, 2, 3, 0, 1), "cell": {"userEnteredFormat": {
+        "textFormat": {"bold": True, "foregroundColor": _rgb(DONKER)}, "horizontalAlignment": "RIGHT", "verticalAlignment": "MIDDLE"}},
+        "fields": "userEnteredFormat(textFormat,horizontalAlignment,verticalAlignment)"}})
+    ws.g.sheets_batch_update(ws.id, req)

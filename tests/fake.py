@@ -35,13 +35,14 @@ class FakeGoogle:
 
     def search_analytics(self, site, body):
         self.calls.append(body)
-        rx = re.compile(body["dimensionFilterGroups"][0]["filters"][0]["expression"])
+        f = body.get("dimensionFilterGroups")
+        rx = re.compile(f[0]["filters"][0]["expression"] if f else "")
         s, e = date.fromisoformat(body["startDate"]), date.fromisoformat(body["endDate"])
         agg = {}
         for d, q, p, imp, cl, pos in self.gsc:
             if not (s <= d <= e) or not rx.search(q):
                 continue
-            k = (q,) if body["dimensions"] == ["query"] else (q, p)
+            k = {"query": (q,), "page": (p,)}.get(body["dimensions"][0], (q, p)) if len(body["dimensions"]) == 1 else (q, p)
             a = agg.setdefault(k, [0, 0, 0.0])
             a[0] += imp; a[1] += cl; a[2] += pos * imp
         rows = [{"keys": list(k), "impressions": a[0], "clicks": a[1], "position": a[2] / a[0]} for k, a in agg.items()]

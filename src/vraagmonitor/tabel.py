@@ -35,11 +35,12 @@ KERN: list[Kolom] = [
     Kolom("Signaal", False, 150, "", "Daler, Kannibalisatie en Doelpagina rankt niet vragen actie. Kans = dicht bij de top 3. "
           "Stijger en Nieuw gaan goed. Stabiel, Weinig data en Geen data: niets te doen."),
     Kolom("Vraag", True, 340, "", "De zoekvraag zoals mensen hem stellen."),
-    Kolom("Wat te doen", False, 380, "", "Concrete volgende stap voor deze vraag, met de reden in cijfers."),
-    Kolom("Groei zichtbaarheid", False, 100, PCT, "Vertoningen in Google, inclusief AI Overviews en AI Mode (Search Console telt die mee), "
-          "laatste 28 dagen t.o.v. dezelfde 28 dagen een jaar eerder. Seizoensvrij."),
-    Kolom("Groei kliks", False, 90, PCT, "Kliks, laatste 28 dagen t.o.v. dezelfde 28 dagen een jaar eerder."),
-    Kolom("Positie", False, 70, "0.0", "Gemiddelde positie in Google, laatste 28 dagen."),
+    Kolom("Wat te doen", False, 380, "", "Concrete volgende stap, met de reden in cijfers. Bij Daler, Kans, Kannibalisatie en Doelpagina rankt niet "
+          "leest de monitor de pagina en zegt hij precies wat je moet herschrijven. Alleen voor vragen die ooit vertoningen hadden."),
+    Kolom("Groei zichtbaarheid", False, 100, PCT, "Vertoningen in Google (Search Console telt AI Overviews en AI Mode mee), "
+          "volgens de vergelijking die je kiest bovenaan het actietabblad. Zie kolom Vergelijking."),
+    Kolom("Groei kliks", False, 90, PCT, "Kliks, volgens dezelfde vergelijking."),
+    Kolom("Positie", False, 70, "0.0", "Gemiddelde positie in Google in de gekozen periode."),
     Kolom("Rankende URL's", False, 330, "", "Pagina's waarmee je nu op deze vraag gevonden wordt, met hun aandeel."),
     Kolom("Doelpagina", True, 240, "", "Pad of URL van de pagina waar het antwoord hoort. Vul in: dan ziet de monitor of de juiste pagina rankt."),
     Kolom("Zoekvolume", True, 90, "#,##0", "Maandelijks zoekvolume uit de bron (bijvoorbeeld Ahrefs)."),
@@ -56,7 +57,15 @@ DETAILS: list[Kolom] = [
     Kolom("Cluster", True, 140, "", "Eigen indeling, bijvoorbeeld categorie of thema."),
     Kolom("Prioriteit", True, 80, "", "1 = hoogst."),
     Kolom("Toelichting", False, 300, "", "Waarom dit signaal, in cijfers."),
-    Kolom("Impact", False, 80, "#,##0", "Hoe zwaar de vraag weegt: hoogste van vertoningen nu, een jaar geleden en zoekvolume. Bepaalt de volgorde in het overzicht."),
+    Kolom("Impact", False, 80, "#,##0", "Hoe zwaar de vraag weegt: hoogste van vertoningen in de periode, in de vergelijkperiode en zoekvolume. Bepaalt de volgorde in het overzicht."),
+    Kolom("Vergelijking", False, 200, "", "De vergelijking waarmee Groei en Signaal zijn berekend. Kies hem bovenaan het actietabblad."),
+    Kolom("Vertoningen periode", False, 100, "#,##0", "Vertoningen in de gekozen periode."),
+    Kolom("Vertoningen vergelijkperiode", False, 110, "#,##0", "Vertoningen in de periode waarmee vergeleken wordt. Daler en Stijger pas vanaf 100 per 28 dagen."),
+    Kolom("Kliks periode", False, 90, "#,##0", ""),
+    Kolom("Kliks vergelijkperiode", False, 100, "#,##0", ""),
+    Kolom("Gematchte zoekopdrachten", False, 340, "", "Zoekopdrachten uit Search Console die bij deze vraag zijn geteld (aantal, de grootste vijf met vertoningen). "
+          "Ook varianten: zonder vraagwoorden, meervoud, andere volgorde, een tikfout, los of aaneen geschreven. "
+          "Search Console laat zeldzame zoekopdrachten anoniem weg; die zijn per vraag niet te zien."),
     Kolom("Vertoningen 28d", False, 100, "#,##0", "Search Console, laatste 28 dagen met data."),
     Kolom("Vertoningen Δ% 3m", False, 95, PCT, "Ten opzichte van dezelfde 28 dagen 3 maanden eerder."),
     Kolom("Vertoningen Δ% 6m", False, 95, PCT, ""),
@@ -72,9 +81,13 @@ DETAILS: list[Kolom] = [
     Kolom("Top-URL", False, 240, "", "Pagina met de meeste vertoningen voor deze vraag."),
     Kolom("Aantal URL's", False, 80, "0", ""),
     Kolom("Doelpagina rankt", False, 90, "", "Ja als de Top-URL de doelpagina is."),
-    Kolom("Sessies top-URL 28d", False, 110, "#,##0", "GA4, organisch, landingspagina = Top-URL. Gedeeld met andere vragen op die pagina."),
-    Kolom("Omzet top-URL 28d", False, 110, "€ #,##0", "GA4, organische aankoopomzet met de Top-URL als landingspagina."),
-    Kolom("Omzet top-URL Δ% 12m", False, 110, PCT, ""),
+    Kolom("Omzet vraag (geschat)", False, 110, "€ #,##0", "GA4-omzet van alle pagina's waarmee je op deze vraag rankt, verdeeld naar het aandeel "
+          "van deze vraag in de organische kliks van elke pagina. Gekozen periode. Een schatting: GA4 weet niet via welke zoekopdracht iemand kwam."),
+    Kolom("Omzet vraag Δ%", False, 100, PCT, "Geschatte omzet van de vraag t.o.v. de vergelijkperiode."),
+    Kolom("Sessies top-URL", False, 110, "#,##0", "GA4, organisch, landingspagina = Top-URL, gekozen periode. Gedeeld met alle andere zoekwoorden op die pagina."),
+    Kolom("Omzet top-URL", False, 110, "€ #,##0", "GA4, organische aankoopomzet van de hele Top-URL (alle zoekwoorden samen), gekozen periode."),
+    Kolom("Omzet top-URL Δ%", False, 110, PCT, "T.o.v. de vergelijkperiode."),
+    Kolom("Content-check pagina", False, 200, "", "De pagina die de monitor heeft gelezen voor het herschrijfadvies in Wat te doen (doelpagina, anders de Top-URL)."),
     Kolom("Vertoningen per maand", False, 240, "", "Volledige maanden, oud naar nieuw, gescheiden door een puntkomma."),
     Kolom("Positie per maand", False, 240, "", "Zelfde maanden; leeg = geen vertoningen."),
     Kolom("Kliks voor actie", False, 95, "#,##0", "28 dagen voor de actiedatum."),
@@ -87,8 +100,8 @@ DETAILS: list[Kolom] = [
     Kolom("Bijgewerkt op", False, 100, "dd-mm-yyyy", "Laatste meting door de monitor."),
 ]
 KOLOMMEN: list[Kolom] = KERN + JOUW_ACTIE + DETAILS
-LAYOUT_VERSIE = "3"
-OBSOLEET = ["Groei 12m", "Groei 3m"]  # kolommen van een eerdere versie die de monitor weghaalt
+LAYOUT_VERSIE = "4"
+OBSOLEET = ["Groei 12m", "Groei 3m", "Sessies top-URL 28d", "Omzet top-URL 28d", "Omzet top-URL Δ% 12m"]  # kolommen van een eerdere versie die de monitor weghaalt
 RUIS = ["Geen data", "Weinig data", "Gepauzeerd", "Variant"]  # standaard weggefilterd
 NAMEN = [k.naam for k in KOLOMMEN]
 INVOER = {k.naam for k in KOLOMMEN if k.invoer}
@@ -155,7 +168,7 @@ def opmaak_verzoeken(sid: int, kop: list[str]) -> list[dict]:
                 "condition": {"type": "TEXT_EQ", "values": [{"userEnteredValue": tekst}]},
                 "format": {"backgroundColor": _rgb(bg), "textFormat": {"foregroundColor": _rgb(fg), "bold": True}}}}}})
     for naam in kop:
-        if "Δ" in naam or naam in ("Effect actie kliks", "Groei zichtbaarheid", "Groei kliks"):
+        if "Δ" in naam or naam in ("Effect actie kliks", "Groei zichtbaarheid", "Groei kliks", "Omzet vraag Δ%"):
             c = idx[naam]
             for type_, bg, fg in (("NUMBER_LESS", "#F4CCCC", "#990000"), ("NUMBER_GREATER", "#D9EAD3", "#274E13")):
                 req.append({"addConditionalFormatRule": {"rule": {"ranges": [_bereik(sid, 1, None, c, c + 1)], "booleanRule": {

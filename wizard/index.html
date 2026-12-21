@@ -44,7 +44,7 @@ header{background:var(--deep);color:#fff;padding:clamp(28px,4vw,52px) max(5vw,16
     <div>
       <div class="brand"><svg viewBox="40 40 185 240" aria-hidden="true"><g fill="#fff"><rect x="106.1" y="159.16" width="53.05" height="53.05"/><path d="M53.05,265.26h53.05v-53.05c-29.3,0-53.05,23.75-53.05,53.05Z"/><path d="M53.05,132.63c0,14.65,11.88,26.53,26.53,26.53h26.53v-53.05h-26.53c-14.65,0-26.53,11.88-26.53,26.53Z"/><path d="M106.1,53.05v53.05h52.92c29.3,0,53.05-23.75,53.05-53.05h-105.97Z"/></g></svg>Vraag-monitor</div>
       <h1>Elke vraag <span class="hl">gemeten</span>, zonder giswerk.</h1>
-      <p class="lead">Kies de website, plak de klantsheet, sleep je vragen erin en activeer met je eigen Google-account. Daarna meet de monitor elke nacht per vraag vertoningen, kliks, positie, rankende pagina's en omzet, in één tabblad.</p>
+      <p class="lead">Kies de website, plak de klantsheet, sleep je vragen erin en activeer met je eigen Google-account. Daarna meet de monitor elke nacht per vraag vertoningen, kliks, positie, rankende pagina's en omzet, en leest hij de pagina om te zeggen wat je moet herschrijven. In het actietabblad kies je zelf de vergelijking (bijvoorbeeld 3 maanden t.o.v. vorig jaar) en filter je op cluster.</p>
     </div>
     <div class="pv" aria-label="Voorbeeld van het tabblad Vraag-monitor">
       <div class="h">Tabblad Vraag-monitor <small>voorbeeld</small></div>
@@ -119,7 +119,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
   </div></div>
 
   <div class="card step" id="s3"><div class="num">3</div><div>
-    <h2>Vragen</h2><p class="sub">Een export uit Ahrefs, AlsoAsked of een PAA-tool, of je eigen lijst. Vraag en zoekvolume worden herkend.</p>
+    <h2>Vragen</h2><p class="sub">Stel per klant een eigen lijst samen, het liefst per cluster of categorie. Een export uit Ahrefs, AlsoAsked of de PAA-tab mag ook: vraag, zoekvolume en cluster worden herkend, en rommel filtert de pagina eruit.</p>
+    <div class="row2" style="margin-bottom:10px">
+      <div><label for="cluster">Cluster voor deze vragen <span class="hint">(optioneel, als je bestand geen clusterkolom heeft)</span></label><input id="cluster" autocomplete="off" placeholder="Bijv. Bellyboats"></div>
+      <div><label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:26px"><input type="checkbox" id="echt" checked style="width:auto"> Alleen echte vragen (geen losse zoekwoorden, url's of zinnen van 1 of 2 woorden)</label></div>
+    </div>
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="Kies een bestand met vragen"><b>Sleep je bestand hierheen of klik</b><span>CSV, TSV, Excel of TXT</span></div>
     <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden>
     <button type="button" class="link" id="plaklink">Of plak een lijst vragen</button>
@@ -157,6 +161,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,.dr
 </style>
 <section id="v-list" hidden>
   <div class="msg" id="listmsg"></div>
+  <div class="card" style="padding:14px 18px"><label for="cluster2">Cluster voor vragen die je toevoegt <span class="hint">(optioneel, als je bestand geen clusterkolom heeft; alleen echte vragen worden toegevoegd)</span></label><input id="cluster2" autocomplete="off" placeholder="Bijv. Bellyboats"></div>
   <div class="list" id="list"><div class="card empty">Laden…</div></div>
   <input type="file" id="addfile" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden>
 </section>
@@ -264,6 +269,14 @@ async function checkSheet() {
 
 // 3. Vragen -----------------------------------------------------------------------------------
 const VRAAG = ["paa_question", "paa question", "question", "questions", "vraag", "vragen", "keyword", "zoekwoord", "zoekterm", "query", "term", "search term"];
+const CLUSTER = ["cluster", "categorie", "category", "thema", "topic", "parent topic", "parent_topic", "groep"];
+const VRAAGWOORD = /^(wat|hoe|waarom|welke?|wanneer|waar|wie|hoeveel|hoelang|is|zijn|kan|kun|kunnen|moet|moeten|mag|mogen|heeft|hebben|wordt|worden|zal|zou|doe|doet|werkt|what|how|why|which|when|where|who|can|do|does|is|are|should|will|was|wie|warum|welche|wann|wo|wer|kann|ist|sind|quoi|comment|pourquoi|quel|quelle|quand|est)\b/i;
+function echteVraag(v) {
+  v = String(v || "").trim();
+  const n = v.split(/\s+/).length;
+  if (n < 3 || n > 25 || /https?:|www\.|@|\.(nl|com|be|de)\b/i.test(v)) return false;
+  return v.includes("?") || VRAAGWOORD.test(v);
+}
 const VOLUME = ["zoekvolume", "volume", "search volume", "search_volume", "avg. monthly searches", "sv", "reach"];
 function decode(buf) {
   const b = new Uint8Array(buf);
@@ -285,12 +298,14 @@ function csvRows(text) {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter(r => r.some(c => c.trim()));
 }
-function uitRijen(rows) {
+function uitRijen(rows, opties = {}) {
   if (!rows.length) return {lijst: []};
   const kop = rows[0].map(c => c.trim().toLowerCase());
   const lijktVraag = v => /\s/.test(String(v || "").trim()) && /\p{L}/u.test(v || "");
   let qi = VRAAG.map(n => kop.indexOf(n)).find(i => i >= 0);
   const vi = VOLUME.map(n => kop.indexOf(n)).find(i => i >= 0);
+  const ci = CLUSTER.map(n => kop.indexOf(n)).find(i => i >= 0);
+  const alleenEcht = opties.echt !== false;
   let begin = 1;
   if (qi === undefined) {
     // geen herkende kop: neem de kolom die het vaakst op een vraag lijkt
@@ -300,16 +315,19 @@ function uitRijen(rows) {
     begin = lijktVraag(rows[0][qi]) && vi === undefined ? 0 : 1;
   }
   const gezien = new Set(), lijst = [];
-  let dubbel = 0;
+  let dubbel = 0, rommel = 0;
   for (const r of rows.slice(begin)) {
     const v = String(r[qi] || "").trim(), k = sleutel(v);
     if (!k) continue;
+    if (alleenEcht && !echteVraag(v)) { rommel++; continue; }
     if (gezien.has(k)) { dubbel++; continue; }
     gezien.add(k);
     const vol = vi !== undefined ? String(r[vi] || "").replace(/[^\d]/g, "") : "";
-    lijst.push([v, vol ? Number(vol) : ""]);
+    const cl = (ci !== undefined ? String(r[ci] || "").trim() : "") || (opties.cluster || "").trim();
+    lijst.push([v, vol ? Number(vol) : "", cl]);
   }
-  return {lijst, dubbel, kol: begin ? rows[0][qi] : "kolom " + (qi + 1), volkol: vi !== undefined ? rows[0][vi] : ""};
+  return {lijst, dubbel, rommel, kol: begin ? rows[0][qi] : "kolom " + (qi + 1), volkol: vi !== undefined ? rows[0][vi] : "",
+          clkol: ci !== undefined ? rows[0][ci] : ""};
 }
 async function leesBestand(f) {
   const buf = await f.arrayBuffer();
@@ -322,20 +340,23 @@ async function leesBestand(f) {
 }
 async function bestand(f, doel) {
   try {
-    const res = uitRijen(await leesBestand(f));
+    const res = uitRijen(await leesBestand(f), {echt: doel ? true : $("echt").checked, cluster: $(doel ? "cluster2" : "cluster").value});
     if (!res.lijst.length) throw new Error("leeg");
     const vandaag = new Date().toLocaleDateString("nl-NL");
     if (doel) return {...res, bron: `${f.name} (${vandaag})`};
-    st.vragen = res.lijst; st.bron = `${f.name} (${vandaag})`;
-    say("filemsg", `${res.lijst.length.toLocaleString("nl-NL")} vragen uit kolom "${res.kol}"` + (res.volkol ? `, zoekvolume uit "${res.volkol}"` : ", zonder zoekvolume") + (res.dubbel ? `. ${res.dubbel} dubbele weggelaten.` : "."), "ok");
+    st.vragen = res.lijst; st.bron = `${f.name} (${vandaag})`; st.f = f;
+    say("filemsg", `${res.lijst.length.toLocaleString("nl-NL")} vragen uit kolom "${res.kol}"` + (res.volkol ? `, zoekvolume uit "${res.volkol}"` : ", zonder zoekvolume")
+      + (res.clkol ? `, cluster uit "${res.clkol}"` : $("cluster").value.trim() ? `, cluster "${$("cluster").value.trim()}"` : "")
+      + (res.rommel ? `. ${res.rommel.toLocaleString("nl-NL")} regels die geen vraag zijn weggelaten` : "")
+      + (res.dubbel ? `. ${res.dubbel} dubbele weggelaten.` : "."), "ok");
     done("s3", true);
   } catch { if (doel) return null; st.vragen = []; say("filemsg", "Geen vragen gevonden in dit bestand. Probeer een CSV of plak de lijst.", "warn"); done("s3", false); }
 }
 function plak() {
   const rows = $("plak").value.split(/\r?\n/).map(l => l.split("\t")).filter(r => r[0].trim());
-  const res = uitRijen([["vraag", "zoekvolume"], ...rows]);
+  const res = uitRijen([["vraag", "zoekvolume", "cluster"], ...rows], {echt: $("echt").checked, cluster: $("cluster").value});
   st.vragen = res.lijst; st.bron = `Geplakte lijst (${new Date().toLocaleDateString("nl-NL")})`;
-  say("filemsg", res.lijst.length ? `${res.lijst.length.toLocaleString("nl-NL")} vragen.` : "", "ok");
+  say("filemsg", res.lijst.length ? `${res.lijst.length.toLocaleString("nl-NL")} vragen` + (res.rommel ? `, ${res.rommel} regels die geen vraag zijn weggelaten.` : ".") : (res.rommel ? "Geen echte vragen gevonden. Zet het vinkje Alleen echte vragen uit als je lijst klopt." : ""), "ok");
   done("s3", res.lijst.length > 0);
 }
 
@@ -343,10 +364,10 @@ function plak() {
 async function schrijfImport(sheetId, vragen, bron, tabs) {
   if (!tabs.includes(IMPORT)) {
     await call(S.sheets, "update_spreadsheet", {spreadsheetId: sheetId, requests: [{addSheet: {properties: {title: IMPORT}}}]});
-    await call(S.sheets, "update_values", {spreadsheetId: sheetId, range: `'${IMPORT}'!A1:C1`, values: [["Vraag", "Zoekvolume", "Bron"]]});
   }
+  await call(S.sheets, "update_values", {spreadsheetId: sheetId, range: `'${IMPORT}'!A1:D1`, values: [["Vraag", "Zoekvolume", "Bron", "Cluster"]]});
   for (let i = 0; i < vragen.length; i += 1500) {
-    await call(S.sheets, "append_values", {spreadsheetId: sheetId, range: `'${IMPORT}'!A1`, values: vragen.slice(i, i + 1500).map(([v, n]) => [v, n, bron])});
+    await call(S.sheets, "append_values", {spreadsheetId: sheetId, range: `'${IMPORT}'!A1`, values: vragen.slice(i, i + 1500).map(([v, n, c]) => [v, n, bron, c || ""])});
   }
 }
 async function start() {
@@ -540,6 +561,8 @@ addEventListener("claude:export", e => e.detail.setRows("#list", sets.map(s => (
 })();
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})// lijst opnieuw lezen als het filter of het cluster verandert
+for (const id of ["echt", "cluster"]) $(id).addEventListener("change", () => { if (st.f) bestand(st.f); else if ($("plak").value.trim()) plak(); });
+</script>
 </body>
 </html>

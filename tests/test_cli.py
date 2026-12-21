@@ -31,6 +31,7 @@ def test_run_alle_per_consultant(monkeypatch):
             return {"finn@folloagency.com": finn, "weg@folloagency.com": Verlopen([], {})}.get(email)
 
     monkeypatch.setattr(cli, "Kluis", Kluis)
+    monkeypatch.setattr(cli, "haal_op", lambda url: __import__("vraagmonitor.content", fromlist=["Pagina"]).Pagina(url, status=404))
     monkeypatch.setattr(cli.GoogleClient, "from_env", classmethod(lambda c: sa))
     monkeypatch.setattr(cli, "installatie", lambda: {"register_id": "R"})
     assert cli.main(["run-alle"]) == 0
