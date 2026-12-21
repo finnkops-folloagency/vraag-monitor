@@ -347,9 +347,9 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
 
     tabel.schrijf_uitvoer(uitvoer)
     tabel.zet_getalnotatie()
-    overzicht.bouw(ws, cfg.tab, tabel.kop)
     trend = [(naam, sum(x.vertoningen for k, x in pm.items() if k in bronnen), sum(x.kliks for k, x in pm.items() if k in bronnen))
              for naam, pm in per_maand]
+    overzicht.bouw(ws, cfg.tab, tabel.kop, trend)
     overzicht.schrijf_trend(ws, cfg.tab, trend)
     status.api_calls = rapporten.api_calls
     if len(actiecache) >= MAX_ACTIEVENSTERS:

@@ -172,3 +172,26 @@ def test_oude_indeling_wordt_omgezet_en_actietabblad_gemaakt():
     assert trend and trend[-1][8] == "2026-11" and sum(x[9] for x in trend) > 0
     f = "".join(v for v in g.formules.values() if str(v).startswith("="))
     assert "ARRAY_CONSTRAIN(CHOOSECOLS(SORT(FILTER('Vraag-monitor'!A2:" in f and "," not in f
+
+
+def test_grafiek_altijd_zelfde_ontwerp_en_data_eerst():
+    from vraagmonitor import overzicht
+    spec = overzicht.grafiek_spec(7)["basicChart"]
+    assert [s["type"] for s in spec["series"]] == ["LINE", "LINE"]
+    assert [s["targetAxis"] for s in spec["series"]] == ["LEFT_AXIS", "RIGHT_AXIS"]
+    volgorde = []
+
+    class Spion(FakeGoogle):
+        def sheets_put(self, sid, rng, values):
+            if "acties'!I2" in rng:
+                volgorde.append("data")
+            return super().sheets_put(sid, rng, values)
+
+        def sheets_batch_update(self, sid, reqs):
+            if any("addChart" in r for r in reqs):
+                volgorde.append("grafiek")
+            return super().sheets_batch_update(sid, reqs)
+
+    g = Spion(gsc(), sheet(import_rijen=[["Welke hengel voor snoek?", "", ""]]), ga())
+    draai_set(cfg(), g, VANDAAG)
+    assert volgorde.index("data") < volgorde.index("grafiek")

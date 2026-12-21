@@ -10,7 +10,7 @@ from __future__ import annotations
 from vraagmonitor.sheet import kolom
 from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
-VERSIE = "8"
+VERSIE = "9"
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 
@@ -101,7 +101,7 @@ def _plan(tab: str, kop: list[str], sep: str):
     return cellen, secties
 
 
-def bouw(ws, tab: str, kop: list[str]) -> None:
+def bouw(ws, tab: str, kop: list[str], trend: list[tuple[str, int, int]] | None = None) -> None:
     """Zet het actietabblad neer als het ontbreekt of verouderd is."""
     doel = naam(tab)
     if ws.heeft(doel) and ws.layout(doel) == VERSIE:
@@ -119,6 +119,8 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
     ws.zorg_voor_ruimte(doel, 140, 12)
     ws.g.sheets_clear(ws.id, f"'{doel}'!A1:H140")  # kolom I:K (maandtotalen) blijft staan
     ws.g.sheets_formules(ws.id, [(f"'{doel}'!{a1}", [[w]]) for a1, w in cellen.items()])
+    # eerst de maanddata: een grafiek op lege data maakt Google zelf om naar een staafdiagram
+    schrijf_trend(ws, tab, trend or [])
 
     def opmaak(r1, r2, c1, c2, fmt, velden):
         return {"repeatCell": {"range": _bereik(sid, r1, r2, c1, c2), "cell": {"userEnteredFormat": fmt},
@@ -178,25 +180,33 @@ def bouw(ws, tab: str, kop: list[str]) -> None:
         opmaak(1, TREND_MAANDEN + 1, t0 + 1, t0 + 3, {"numberFormat": {"type": "NUMBER", "pattern": "#,##0"}}, "numberFormat"),
     ]
     req += [{"deleteEmbeddedObject": {"objectId": c}} for c in oud["grafieken"]]
+    spec = grafiek_spec(sid)
+    req.append({"addChart": {"chart": {"spec": spec, "position": {"overlayPosition": {
+        "anchorCell": {"sheetId": sid, "rowIndex": TREND_RIJ, "columnIndex": 0}, "widthPixels": 1100, "heightPixels": 340}}}}})
+    antwoord = ws.g.sheets_batch_update(ws.id, req)
+    # vastleggen: soms past Google de grafiek bij het aanmaken nog aan
+    for r in (antwoord or {}).get("replies", []):
+        if "addChart" in r:
+            ws.g.sheets_batch_update(ws.id, [{"updateChartSpec": {"chartId": r["addChart"]["chart"]["chartId"], "spec": spec}}])
+    ws.zet_layout(doel, VERSIE)
+
+
+def grafiek_spec(sid: int) -> dict:
+    """Altijd dezelfde grafiek: twee lijnen, vertoningen links en kliks rechts, Follo-kleuren."""
+    t0 = TREND_KOL - 1
 
     def bron(c):
         return {"sourceRange": {"sources": [_bereik(sid, 0, TREND_MAANDEN + 1, c, c + 1)]}}
 
-    req.append({"addChart": {"chart": {"spec": {
-        "title": "Zichtbaarheid en kliks, laatste 24 maanden", "fontName": "Inter",
-        "hiddenDimensionStrategy": "SHOW_ALL",
-        "basicChart": {"chartType": "COMBO", "legendPosition": "BOTTOM_LEGEND", "headerCount": 1,
-                       "axis": [{"position": "BOTTOM_AXIS"}, {"position": "LEFT_AXIS", "title": "Vertoningen"},
-                                {"position": "RIGHT_AXIS", "title": "Kliks"}],
-                       "domains": [{"domain": bron(t0)}],
-                       "series": [{"series": bron(t0 + 1), "type": "LINE", "targetAxis": "LEFT_AXIS", "color": _rgb("#784DFF"),
-                                   "lineStyle": {"width": 3}},
-                                  {"series": bron(t0 + 2), "type": "LINE", "targetAxis": "RIGHT_AXIS", "color": _rgb("#E8590C"),
-                                   "lineStyle": {"width": 3}}]}},
-        "position": {"overlayPosition": {"anchorCell": {"sheetId": sid, "rowIndex": TREND_RIJ, "columnIndex": 0},
-                                         "widthPixels": 1100, "heightPixels": 340}}}}})
-    ws.g.sheets_batch_update(ws.id, req)
-    ws.zet_layout(doel, VERSIE)
+    return {"title": "Zichtbaarheid en kliks, laatste 24 maanden", "fontName": "Inter", "hiddenDimensionStrategy": "SHOW_ALL",
+            "basicChart": {"chartType": "COMBO", "legendPosition": "BOTTOM_LEGEND", "headerCount": 1,
+                           "axis": [{"position": "BOTTOM_AXIS"}, {"position": "LEFT_AXIS", "title": "Vertoningen"},
+                                    {"position": "RIGHT_AXIS", "title": "Kliks"}],
+                           "domains": [{"domain": bron(t0)}],
+                           "series": [{"series": bron(t0 + 1), "type": "LINE", "targetAxis": "LEFT_AXIS",
+                                       "color": _rgb("#784DFF"), "lineStyle": {"width": 3}},
+                                      {"series": bron(t0 + 2), "type": "LINE", "targetAxis": "RIGHT_AXIS",
+                                       "color": _rgb("#E8590C"), "lineStyle": {"width": 3}}]}}
 
 
 def schrijf_trend(ws, tab: str, reeks: list[tuple[str, int, int]]) -> None:
