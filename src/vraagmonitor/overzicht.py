@@ -10,23 +10,27 @@ from __future__ import annotations
 from vraagmonitor.sheet import kolom
 from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
-VERSIE = "1"
+VERSIE = "2"
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
+
+# Een lege Actiedatum is in Sheets soms een lege tekst, en tekst is groter dan elk getal:
+# daarom expliciet op "" testen.
+GEEN_RECENTE_ACTIE = '((({AD}="")+({AD}<TODAY()-90))>0)'
 
 # (titel, uitleg, filter, aantal rijen, kolommen uit het hoofdtabblad)
 SECTIES = [
     ("Actie nodig", "Dalende vragen, kannibalisatie en vragen waarop de verkeerde pagina rankt. Grootste impact bovenaan.",
-     'REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*({AD}<TODAY()-90)', 20,
+     'REGEXMATCH({S};"{ACTIE}")*({ST}<>"Gepauzeerd")*{GR}', 20,
      ["Signaal", "Vraag", "Wat te doen", "Groei 12m", "Rankende URL's", "Doelpagina"]),
     ("Kansen", "Positie 4 tot 15 met genoeg vertoningen: met een kleine verbetering in de top 3.",
-     '({S}="Kans")*({ST}<>"Gepauzeerd")*({AD}<TODAY()-90)', 15,
+     '({S}="Kans")*({ST}<>"Gepauzeerd")*{GR}', 15,
      ["Signaal", "Vraag", "Wat te doen", "Groei 12m", "Rankende URL's", "Doelpagina"]),
     ("Gaat goed", "Stijgers en nieuwe zichtbaarheid: leer ervan.",
      'REGEXMATCH({S};"^(Stijger|Nieuw)$")', 10,
      ["Signaal", "Vraag", "Wat te doen", "Groei 12m", "Rankende URL's", "Doelpagina"]),
     ("In uitvoering", "Vragen met een actie in de laatste 90 dagen. Het effect verschijnt 90 dagen na de actiedatum.",
-     '({AD}>=TODAY()-90)', 15,
+     '({AD}<>"")*({AD}>=TODAY()-90)', 15,
      ["Signaal", "Vraag", "Actie omschrijving", "Effect actie kliks", "Actie", "Actiedatum"]),
 ]
 TELLERS = [
@@ -54,6 +58,7 @@ def _plan(tab: str, kop: list[str], sep: str):
         return f"{q}!{c}2:{c}"
 
     vars_ = {"S": k("Signaal"), "ST": k("Status"), "AD": k("Actiedatum"), "ACTIE": ACTIE}
+    vars_["GR"] = GEEN_RECENTE_ACTIE.format(**vars_)
 
     def f(s: str) -> str:
         s = s.format(**vars_)

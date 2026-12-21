@@ -273,17 +273,19 @@ class Tabel:
             self.rijen.append(Rij(start + i, {h: str(n.get(h, "")) for h in self.kop}))
 
     def zet_getalnotatie(self) -> None:
-        if self.tab in self.ws.tabs and self.rijen:
-            laatste = max(r.nummer for r in self.rijen)
-            sid = self.ws.tabs[self.tab]["sheetId"]
-            req = getal_verzoeken(sid, self.kop, laatste)
-            # het filter moet alle rijen omvatten; bestaande filterkeuzes blijven staan
-            f = self.ws.filters.get(self.tab) or {}
-            if f.get("range", {}).get("endRowIndex", 0) and f["range"]["endRowIndex"] < laatste:
-                nieuw = {k: v for k, v in f.items() if k in ("filterSpecs", "sortSpecs", "criteria")}
-                nieuw["range"] = _bereik(sid, 0, None, 0, len(self.kop))
-                req.append({"setBasicFilter": {"filter": nieuw}})
-            self.ws.g.sheets_batch_update(self.ws.id, req)
+        """Getalnotatie over alle rijen. Google slaat rijen over die het filter verbergt, dus het
+        filter gaat er in dezelfde batch even af en daarna met dezelfde keuzes weer op."""
+        if self.tab not in self.ws.tabs or not self.rijen:
+            return
+        self.ws._laad_meta()
+        laatste = max(r.nummer for r in self.rijen)
+        sid = self.ws.tabs[self.tab]["sheetId"]
+        f = self.ws.filters.get(self.tab) or {}
+        nieuw = {k: v for k, v in f.items() if k in ("filterSpecs", "sortSpecs")}
+        nieuw["range"] = _bereik(sid, 0, None, 0, len(self.kop))
+        req = [{"clearBasicFilter": {"sheetId": sid}}] + getal_verzoeken(sid, self.kop, laatste)
+        req.append({"setBasicFilter": {"filter": nieuw}})
+        self.ws.g.sheets_batch_update(self.ws.id, req)
 
     def schrijf_cellen(self, cellen: list[tuple[int, str, object]]) -> None:
         """(rij, kolomnaam, waarde)"""
