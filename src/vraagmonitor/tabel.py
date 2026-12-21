@@ -234,6 +234,10 @@ class Tabel:
         Gegevens verhuizen mee met hun kolom; eigen kolommen van de gebruiker komen achteraan."""
         sid = self.ws.tabs[self.tab]["sheetId"]
         kop, req = list(self.kop), [{"clearBasicFilter": {"sheetId": sid}}]
+        # oude opmaak eerst weg: kolommen verwijderen laat anders regels verdwijnen die we daarna nog tellen
+        oud = self.ws.opmaak_info(self.tab)
+        req += [{"deleteConditionalFormatRule": {"sheetId": sid, "index": 0}} for _ in range(oud["regels"])]
+        req += [{"deleteDimensionGroup": {"range": g["range"]}} for g in oud["groepen"]]
         for naam in OBSOLEET:
             if naam in kop:
                 i = kop.index(naam)
@@ -245,9 +249,6 @@ class Tabel:
                 req.append({"moveDimension": {"source": {"sheetId": sid, "dimension": "COLUMNS", "startIndex": i, "endIndex": i + 1},
                                               "destinationIndex": doel}})
                 kop.insert(doel, kop.pop(i))
-        oud = self.ws.opmaak_info(self.tab)
-        req += [{"deleteConditionalFormatRule": {"sheetId": sid, "index": 0}} for _ in range(oud["regels"])]
-        req += [{"deleteDimensionGroup": {"range": g["range"]}} for g in oud["groepen"]]
         req += opmaak_verzoeken(sid, kop)
         self.ws.g.sheets_batch_update(self.ws.id, req)
         self.ws.zet_layout(self.tab, LAYOUT_VERSIE)
