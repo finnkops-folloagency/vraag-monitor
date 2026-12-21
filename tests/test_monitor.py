@@ -205,3 +205,12 @@ def test_grafiek_altijd_zelfde_ontwerp_en_data_eerst():
     g = Spion(gsc(), sheet(import_rijen=[["Welke hengel voor snoek?", "", ""]]), ga())
     draai_set(cfg(), g, VANDAAG)
     assert volgorde.index("data") < volgorde.index("grafiek")
+
+
+def test_zoekopdracht_telt_maar_bij_een_vraag():
+    """Geen dubbeltelling: een zoekopdracht hoort bij hoogstens één vraag, en alleen als alle kernwoorden gelijk zijn."""
+    m = Matcher({"A": "Wat is een goede bellyboat?", "B": "Hoe duur is een bellyboat?", "C": "Goede belly boat?",
+                 "D": "Wat is een bellyboat?"})
+    for q in ("goede bellyboat", "goede belly boat", "bellyboat duur", "bellyboat", "belly boat", "bellyboat kopen"):
+        assert len(m.ids(q)) <= 1, q
+    assert m.ids("bellyboat") == ["D"] and m.ids("bellyboat kopen") == [] and m.ids("bellyboat duur") == ["B"]
