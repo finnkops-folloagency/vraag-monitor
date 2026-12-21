@@ -153,3 +153,19 @@ def test_geen_toegang_search_console_wordt_gemeld():
 
 def test_datums():
     assert parse_datum("01-11-2026") == date(2026, 11, 1) == parse_datum("2026-11-01") == parse_datum("46327")
+
+
+def test_oude_indeling_wordt_omgezet_en_actietabblad_gemaakt():
+    oude_kop = ["Vraag-ID", "Vraag", "Zoekvolume", "Cluster", "Doelpagina", "Prioriteit", "Status", "Actiedatum",
+                "Actie", "Actie omschrijving", "Signaal", "Toelichting", "Vertoningen 28d"]
+    g = FakeGoogle(gsc(), {"S": {"Blad1": [["x"]], "Vraag-monitor": [oude_kop,
+                   ["V00001", "Welke hengel voor snoek?", "500", "Hengels", "/vishengels/", "1", "Actief", "", "", "", "", "", ""]]}}, ga())
+    draai_set(cfg(), g, VANDAAG)
+    kop = g.sheets["S"]["Vraag-monitor"][0]
+    assert kop[:len(NAMEN)] == list(NAMEN)
+    r = rij_dict(g, 2)
+    assert r["Vraag-ID"] == "V00001" and r["Doelpagina"] == "/vishengels/" and r["Cluster"] == "Hengels"
+    assert r["Signaal"] == "Daler" and r["Wat te doen"].startswith("Herstellen") and r["Impact"] == 500
+    assert "Vraag-monitor acties" in g.sheets["S"]
+    f = "".join(v for v in g.formules.values() if str(v).startswith("="))
+    assert "TAKE(CHOOSECOLS(SORT(FILTER('Vraag-monitor'!A2:" in f and "," not in f

@@ -78,6 +78,13 @@ class GoogleClient:
     def sheets_meta(self, sheet_id: str) -> dict:
         return self._call("GET", f"{SHEETS}/{sheet_id}?fields=properties(title,locale),sheets(properties,basicFilter)")
 
+    def sheets_opmaak(self, sheet_id: str) -> dict:
+        return self._call("GET", f"{SHEETS}/{sheet_id}?fields=sheets(properties(title),conditionalFormats(ranges),columnGroups)")
+
+    def sheets_formules(self, sheet_id: str, data: list[tuple[str, list[list]]]) -> dict:
+        body = {"valueInputOption": "USER_ENTERED", "data": [{"range": r, "values": v} for r, v in data]}
+        return self._call("POST", f"{SHEETS}/{sheet_id}/values:batchUpdate", json=body)
+
     def metadata(self, sheet_id: str, sleutel: str) -> list[dict]:
         body = {"dataFilters": [{"developerMetadataLookup": {"metadataKey": sleutel}}]}
         r = self._call("POST", f"{SHEETS}/{sheet_id}/developerMetadata:search", json=body)

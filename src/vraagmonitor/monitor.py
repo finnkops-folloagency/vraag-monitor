@@ -22,9 +22,10 @@ from vraagmonitor.config import META_SET, META_STATUS, SetConfig
 from vraagmonitor.ga4 import per_landingspagina
 from vraagmonitor.google import GoogleError
 from vraagmonitor.gsc import VENSTER, Meting, Rapporten, laatste_dag, maanden, pad, vensters
+from vraagmonitor import overzicht
 from vraagmonitor.matcher import Matcher, key, query_regex
 from vraagmonitor.sheet import Werksheet, datum_serieel
-from vraagmonitor.signalen import bepaal, delta
+from vraagmonitor.signalen import bepaal, delta, groei, wat_te_doen
 from vraagmonitor.tabel import Tabel
 
 NL = ZoneInfo("Europe/Amsterdam")
@@ -286,8 +287,12 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
             signaal, uitleg = bepaal(cfg, m, doel, aandelen)
         if nu and nu.vertoningen:
             status.met_data += 1 if bron_id == vid else 0
+        vol = getal(r.get("Zoekvolume"))
         o: dict[str, object] = {
             "Signaal": signaal, "Toelichting": uitleg,
+            "Wat te doen": wat_te_doen(signaal, uitleg, top, doel, nu.positie if nu else None, vol),
+            "Groei 12m": groei(m, "12m"), "Groei 3m": groei(m, "3m"),
+            "Impact": max(nu.vertoningen if nu else 0, m["12m"].vertoningen if m["12m"] else 0, vol or 0),
             "Vertoningen 28d": nu.vertoningen if nu else 0,
             "Kliks 28d": nu.kliks if nu else 0,
             "Positie": _pos(nu),
@@ -340,6 +345,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None) -> Status:
 
     tabel.schrijf_uitvoer(uitvoer)
     tabel.zet_getalnotatie()
+    overzicht.bouw(ws, cfg.tab, tabel.kop)
     status.api_calls = rapporten.api_calls
     if len(actiecache) >= MAX_ACTIEVENSTERS:
         status.melding = "Niet alle acties gemeten; de rest volgt bij de volgende run"
@@ -354,8 +360,14 @@ def is_nieuw_werk(cfg: SetConfig, google) -> bool:
     ws = Werksheet(google, cfg.sheet_id)
     if ws.heeft(cfg.import_tab) or not ws.heeft(cfg.tab):
         return True
-    kolommen = google.sheets_get(cfg.sheet_id, f"'{cfg.tab}'!A2:B")
-    return any(len(r) > 1 and r[1].strip() and not (r[0] or "").strip() for r in kolommen)
+    rijen = google.sheets_get(cfg.sheet_id, f"'{cfg.tab}'!A1:AZ")
+    if not rijen:
+        return True
+    kop = rijen[0]
+    if "Vraag" not in kop or "Vraag-ID" not in kop:
+        return True
+    v, i = kop.index("Vraag"), kop.index("Vraag-ID")
+    return any(len(r) > v and r[v].strip() and not (r[i] if len(r) > i else "").strip() for r in rijen[1:])
 
 
 STATUS_KOP = ["Laatste meting", "Vragen", "Actief gemeten", "Met data", "Koppeling Search Console",

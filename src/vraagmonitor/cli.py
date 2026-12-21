@@ -25,7 +25,7 @@ from vraagmonitor.monitor import Status, draai_set, instellingen_uit_sheet, is_n
 
 PARALLEL = 4  # sets tegelijk; elke set heeft zijn eigen verbinding
 NIET_GEKOPPELD = "Niet gekoppeld: klik in de artifact bij Mijn sets op Activeer"
-SCHRIJF = {"sheets_put", "sheets_put_many", "sheets_clear", "sheets_batch_update"}
+SCHRIJF = {"sheets_put", "sheets_put_many", "sheets_clear", "sheets_batch_update", "sheets_formules"}
 
 
 class DroogGoogle:

@@ -43,3 +43,37 @@ def bepaal(cfg: SetConfig, m: dict[str, Meting | None], doelpagina: str, aandele
     if pn and cfg.kans_van <= pn <= cfg.kans_tot and vn >= cfg.min_vertoningen:
         return "Kans", f"Positie {_fmt(pn)} met {vn} vertoningen: dicht bij de top 3."
     return "Stabiel", f"{vn} vertoningen" + (f", positie {_fmt(pn)}" if pn else "") + "."
+
+
+ACTIE_NODIG = ("Daler", "Kannibalisatie", "Doelpagina rankt niet")
+GAAT_GOED = ("Stijger", "Nieuw")
+
+
+def groei(m: dict[str, Meting | None], venster: str):
+    """Groei op dezelfde maatstaf als de signalen: kliks als die er zijn, anders vertoningen."""
+    nu, toen = m.get("nu"), m.get(venster)
+    kn, kt = (nu.kliks if nu else 0), (toen.kliks if toen else 0)
+    if max(kn, kt, (m["12m"].kliks if m.get("12m") else 0)) >= 10:
+        return delta(kn, kt)
+    return delta(nu.vertoningen if nu else 0, toen.vertoningen if toen else 0)
+
+
+def wat_te_doen(signaal: str, uitleg: str, top: str, doel: str, positie, zoekvolume) -> str:
+    """Eén zin: wat de consultant nu doet, met de reden erachter."""
+    pos = f"positie {_fmt(positie)}" if isinstance(positie, float) else ""
+    if signaal == "Daler":
+        waar = f" op {top}" if top else ""
+        return f"Herstellen: ververs het antwoord{waar} en kijk wie nu boven je staat. {uitleg}"
+    if signaal == "Kannibalisatie":
+        return f"Kies één pagina voor deze vraag; laat de andere ernaar linken of voeg samen. {uitleg}"
+    if signaal == "Doelpagina rankt niet":
+        return f"Google kiest {top}. Versterk de doelpagina (antwoord en interne links) of maak {top} de doelpagina."
+    if signaal == "Kans":
+        return f"Bijna top 3 ({pos}): zet het antwoord bovenaan, voeg een FAQ toe en link intern naar {top or 'de pagina'}."
+    if signaal == "Stijger":
+        return f"Gaat goed: noteer wat werkte en pas het toe op vergelijkbare vragen. {uitleg}"
+    if signaal == "Nieuw":
+        return f"Nieuw zichtbaar{' via ' + top if top else ''}. Check of dit de juiste pagina is en vul de Doelpagina in."
+    if signaal == "Geen data" and isinstance(zoekvolume, int) and zoekvolume >= 100:
+        return f"Niet zichtbaar terwijl er {zoekvolume} keer per maand op gezocht wordt: kandidaat voor nieuwe content."
+    return ""

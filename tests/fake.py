@@ -57,9 +57,18 @@ class FakeGoogle:
         return {"rows": [{"dimensionValues": [{"value": lp}], "metricValues": [{"value": str(a[0])}, {"value": str(a[1])}]}
                          for lp, a in agg.items()]}
 
+    def sheets_opmaak(self, sid):
+        return {"sheets": [{"properties": {"title": t}, "conditionalFormats": [], "columnGroups": []} for t in self.sheets[sid]]}
+
+    def sheets_formules(self, sid, data):
+        self.formules = getattr(self, "formules", {})
+        for rng, values in data:
+            self.formules[rng] = values[0][0]
+            self._zet(sid, *parse(rng), values)
+
     def sheets_meta(self, sid):
         tabs = self.sheets[sid]
-        return {"sheets": [{"properties": {"title": t, "sheetId": i, "gridProperties": {"rowCount": 20000, "columnCount": 60}}}
+        return {"properties": {"locale": "nl_NL"}, "sheets": [{"properties": {"title": t, "sheetId": i, "gridProperties": {"rowCount": 20000, "columnCount": 60}}}
                            for i, t in enumerate(tabs)]}
 
     def sheets_get(self, sid, rng):
@@ -96,6 +105,14 @@ class FakeGoogle:
         for r in reqs:
             if "addSheet" in r:
                 self.sheets[sid][r["addSheet"]["properties"]["title"]] = []
+            elif "moveDimension" in r:
+                m = r["moveDimension"]
+                titel = list(self.sheets[sid])[m["source"]["sheetId"]]
+                i, d = m["source"]["startIndex"], m["destinationIndex"]
+                for rij in self.sheets[sid][titel]:
+                    while len(rij) <= max(i, d):
+                        rij.append("")
+                    rij.insert(d, rij.pop(i))
             elif "deleteSheet" in r:
                 titel = list(self.sheets[sid])[r["deleteSheet"]["sheetId"]]
                 del self.sheets[sid][titel]

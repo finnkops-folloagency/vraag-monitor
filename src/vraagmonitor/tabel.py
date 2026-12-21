@@ -27,19 +27,35 @@ class Kolom:
 PCT = "+0%;-0%;0%"
 PLAATS = "+0.0;-0.0;0.0"
 
-KOLOMMEN: list[Kolom] = [
+# Drie blokken, van links naar rechts:
+# 1. KERN: wat je moet zien om te weten of een vraag goed gaat en wat te doen (altijd zichtbaar).
+# 2. JOUW ACTIE: wat de consultant invult als hij iets aanpast (paars).
+# 3. DETAILS: alle meetdata, standaard ingeklapt. Klik op + boven de kolommen om ze te tonen.
+KERN: list[Kolom] = [
+    Kolom("Signaal", False, 150, "", "Daler, Kannibalisatie en Doelpagina rankt niet vragen actie. Kans = dicht bij de top 3. "
+          "Stijger en Nieuw gaan goed. Stabiel, Weinig data en Geen data: niets te doen."),
+    Kolom("Vraag", True, 340, "", "De zoekvraag zoals mensen hem stellen."),
+    Kolom("Wat te doen", False, 380, "", "Concrete volgende stap voor deze vraag, met de reden in cijfers."),
+    Kolom("Groei 12m", False, 85, PCT, "Kliks (of vertoningen als er weinig kliks zijn) t.o.v. dezelfde 28 dagen een jaar eerder. Seizoensvrij."),
+    Kolom("Groei 3m", False, 85, PCT, "Zelfde maatstaf t.o.v. 3 maanden eerder: de recente richting."),
+    Kolom("Positie", False, 70, "0.0", "Gemiddelde positie in Google, laatste 28 dagen."),
+    Kolom("Rankende URL's", False, 330, "", "Pagina's waarmee je nu op deze vraag gevonden wordt, met hun aandeel."),
+    Kolom("Doelpagina", True, 240, "", "Pad of URL van de pagina waar het antwoord hoort. Vul in: dan ziet de monitor of de juiste pagina rankt."),
+    Kolom("Zoekvolume", True, 90, "#,##0", "Maandelijks zoekvolume uit de bron (bijvoorbeeld Ahrefs)."),
+]
+JOUW_ACTIE: list[Kolom] = [
+    Kolom("Actiedatum", True, 100, "dd-mm-yyyy", "Datum waarop je aanpassing live ging. De monitor meet het effect en haalt de vraag 90 dagen uit de actielijst."),
+    Kolom("Actie", True, 150, "", "Type aanpassing."),
+    Kolom("Actie omschrijving", True, 240, "", "Wat er precies is aangepast."),
+    Kolom("Effect actie kliks", False, 95, PCT, "Kliks in de 28 dagen tot 90 dagen na de actie t.o.v. de 28 dagen ervoor."),
+    Kolom("Status", True, 95, "", "Actief of Gepauzeerd. Gepauzeerd wordt niet gemeten."),
+]
+DETAILS: list[Kolom] = [
     Kolom("Vraag-ID", False, 80, "", "Vast ID, vult de monitor in. Nooit wijzigen: alle historie hangt eraan."),
-    Kolom("Vraag", True, 380, "", "De zoekvraag zoals mensen hem stellen."),
-    Kolom("Zoekvolume", True, 95, "#,##0", "Maandelijks zoekvolume uit de bron (bijvoorbeeld Ahrefs)."),
-    Kolom("Cluster", True, 150, "", "Eigen indeling, bijvoorbeeld categorie of thema."),
-    Kolom("Doelpagina", True, 260, "", "Pad of URL van de pagina waar het antwoord hoort."),
+    Kolom("Cluster", True, 140, "", "Eigen indeling, bijvoorbeeld categorie of thema."),
     Kolom("Prioriteit", True, 80, "", "1 = hoogst."),
-    Kolom("Status", True, 100, "", "Actief of Gepauzeerd. Gepauzeerd wordt niet gemeten."),
-    Kolom("Actiedatum", True, 100, "dd-mm-yyyy", "Datum waarop de laatste actie voor deze vraag live ging."),
-    Kolom("Actie", True, 160, "", "Type actie."),
-    Kolom("Actie omschrijving", True, 260, "", "Wat er precies is aangepast."),
-    Kolom("Signaal", False, 150, "", "Daler, Stijger, Kannibalisatie, Doelpagina rankt niet, Kans, Nieuw, Stabiel, Weinig data, Geen data, Variant of Gepauzeerd."),
-    Kolom("Toelichting", False, 320, "", "Waarom dit signaal, in cijfers."),
+    Kolom("Toelichting", False, 300, "", "Waarom dit signaal, in cijfers."),
+    Kolom("Impact", False, 80, "#,##0", "Hoe zwaar de vraag weegt: hoogste van vertoningen nu, een jaar geleden en zoekvolume. Bepaalt de volgorde in het overzicht."),
     Kolom("Vertoningen 28d", False, 100, "#,##0", "Search Console, laatste 28 dagen met data."),
     Kolom("Vertoningen Δ% 3m", False, 95, PCT, "Ten opzichte van dezelfde 28 dagen 3 maanden eerder."),
     Kolom("Vertoningen Δ% 6m", False, 95, PCT, ""),
@@ -48,30 +64,30 @@ KOLOMMEN: list[Kolom] = [
     Kolom("Kliks Δ% 3m", False, 90, PCT, ""),
     Kolom("Kliks Δ% 6m", False, 90, PCT, ""),
     Kolom("Kliks Δ% 12m", False, 90, PCT, ""),
-    Kolom("Positie", False, 75, "0.0", "Gemiddelde positie, gewogen naar vertoningen."),
     Kolom("Positie Δ 3m", False, 90, PLAATS, "In plaatsen, + is beter."),
     Kolom("Positie Δ 6m", False, 90, PLAATS, ""),
     Kolom("Positie Δ 12m", False, 90, PLAATS, ""),
     Kolom("CTR", False, 70, "0.0%", ""),
-    Kolom("Top-URL", False, 260, "", "Pagina met de meeste vertoningen voor deze vraag."),
-    Kolom("Rankende URL's", False, 320, "", "Pagina's met minstens 5% van de vertoningen, met aandeel."),
+    Kolom("Top-URL", False, 240, "", "Pagina met de meeste vertoningen voor deze vraag."),
     Kolom("Aantal URL's", False, 80, "0", ""),
     Kolom("Doelpagina rankt", False, 90, "", "Ja als de Top-URL de doelpagina is."),
     Kolom("Sessies top-URL 28d", False, 110, "#,##0", "GA4, organisch, landingspagina = Top-URL. Gedeeld met andere vragen op die pagina."),
     Kolom("Omzet top-URL 28d", False, 110, "€ #,##0", "GA4, organische aankoopomzet met de Top-URL als landingspagina."),
     Kolom("Omzet top-URL Δ% 12m", False, 110, PCT, ""),
-    Kolom("Vertoningen per maand", False, 260, "", "Volledige maanden, oud naar nieuw, gescheiden door een puntkomma."),
-    Kolom("Positie per maand", False, 260, "", "Zelfde maanden; leeg = geen vertoningen."),
+    Kolom("Vertoningen per maand", False, 240, "", "Volledige maanden, oud naar nieuw, gescheiden door een puntkomma."),
+    Kolom("Positie per maand", False, 240, "", "Zelfde maanden; leeg = geen vertoningen."),
     Kolom("Kliks voor actie", False, 95, "#,##0", "28 dagen voor de actiedatum."),
     Kolom("Kliks na actie", False, 95, "#,##0", "28 dagen tot 90 dagen na de actiedatum."),
-    Kolom("Effect actie kliks", False, 95, PCT, ""),
     Kolom("Positie voor actie", False, 95, "0.0", ""),
     Kolom("Positie na actie", False, 95, "0.0", ""),
-    Kolom("Actiehistorie", False, 380, "", "Alle eerdere acties met hun effect, nieuwste bovenaan."),
+    Kolom("Actiehistorie", False, 340, "", "Alle eerdere acties met hun effect, nieuwste bovenaan."),
     Kolom("Bron", False, 200, "", "Waar de vraag vandaan komt."),
     Kolom("Toegevoegd op", False, 100, "dd-mm-yyyy", ""),
     Kolom("Bijgewerkt op", False, 100, "dd-mm-yyyy", "Laatste meting door de monitor."),
 ]
+KOLOMMEN: list[Kolom] = KERN + JOUW_ACTIE + DETAILS
+LAYOUT_VERSIE = "2"
+RUIS = ["Geen data", "Weinig data", "Gepauzeerd", "Variant"]  # standaard weggefilterd
 NAMEN = [k.naam for k in KOLOMMEN]
 INVOER = {k.naam for k in KOLOMMEN if k.invoer}
 UITVOER = [k.naam for k in KOLOMMEN if not k.invoer and k.naam not in ("Vraag-ID", "Bron", "Toegevoegd op")]
@@ -84,7 +100,7 @@ SIGNAAL_KLEUR = {
     "Kannibalisatie": ("#FCE5CD", "#783F04"), "Doelpagina rankt niet": ("#FFF2CC", "#7F6000"),
     "Kans": ("#EDE7FF", "#351C75"), "Nieuw": ("#CFE2F3", "#073763"), "Variant": ("#EEEEEE", "#666666"),
 }
-PAARS, GRIJS = "#351C75", "#5B5B5B"
+PAARS, GRIJS, KERNKLEUR = "#784DFF", "#8A8A8A", "#1E0032"
 
 
 def _rgb(h: str) -> dict:
@@ -108,7 +124,7 @@ def opmaak_verzoeken(sid: int, kop: list[str]) -> list[dict]:
         k = per_naam.get(naam)
         if not k:
             continue
-        kleur = PAARS if k.invoer else GRIJS
+        kleur = PAARS if k.invoer else KERNKLEUR if k in KERN else GRIJS
         req.append({"repeatCell": {"range": _bereik(sid, 0, 1, i, i + 1), "cell": {
             "note": k.uitleg or None,
             "userEnteredFormat": {"backgroundColor": _rgb(kleur), "wrapStrategy": "WRAP", "verticalAlignment": "MIDDLE",
@@ -137,13 +153,25 @@ def opmaak_verzoeken(sid: int, kop: list[str]) -> list[dict]:
                 "condition": {"type": "TEXT_EQ", "values": [{"userEnteredValue": tekst}]},
                 "format": {"backgroundColor": _rgb(bg), "textFormat": {"foregroundColor": _rgb(fg), "bold": True}}}}}})
     for naam in kop:
-        if "Δ" in naam or naam == "Effect actie kliks":
+        if "Δ" in naam or naam in ("Effect actie kliks", "Groei 12m", "Groei 3m"):
             c = idx[naam]
             for type_, bg, fg in (("NUMBER_LESS", "#F4CCCC", "#990000"), ("NUMBER_GREATER", "#D9EAD3", "#274E13")):
                 req.append({"addConditionalFormatRule": {"rule": {"ranges": [_bereik(sid, 1, None, c, c + 1)], "booleanRule": {
                     "condition": {"type": type_, "values": [{"userEnteredValue": "0"}]},
                     "format": {"backgroundColor": _rgb(bg), "textFormat": {"foregroundColor": _rgb(fg)}}}}}})
-    req.append({"setBasicFilter": {"filter": {"range": _bereik(sid, 0, None, 0, len(kop))}}})
+    spec = []
+    if "Signaal" in idx:
+        spec = [{"columnIndex": idx["Signaal"], "filterCriteria": {"hiddenValues": RUIS}}]
+    req.append({"setBasicFilter": {"filter": {"range": _bereik(sid, 0, None, 0, len(kop)), "filterSpecs": spec}}})
+    req.append({"updateDimensionProperties": {"range": {"sheetId": sid, "dimension": "ROWS", "startIndex": 0, "endIndex": 1},
+                "properties": {"pixelSize": 42}, "fields": "pixelSize"}})
+    # details inklappen in een kolomgroep
+    det = [idx[k.naam] for k in DETAILS if k.naam in idx]
+    if det and max(det) - min(det) + 1 == len(det):
+        rng = {"sheetId": sid, "dimension": "COLUMNS", "startIndex": min(det), "endIndex": max(det) + 1}
+        req.append({"addDimensionGroup": {"range": rng}})
+        req.append({"updateDimensionGroup": {"dimensionGroup": {"range": rng, "depth": 1, "collapsed": True},
+                    "fields": "collapsed"}})
     return req
 
 
@@ -195,9 +223,29 @@ class Tabel:
             self.ws.g.sheets_put(self.ws.id, f"'{self.tab}'!{kolom(start)}1:{kolom(start + len(ontbrekend) - 1)}1", [ontbrekend])
             kop += ontbrekend
         self.kop = kop
-        if nieuw or ontbrekend:
-            self.ws.g.sheets_batch_update(self.ws.id, opmaak_verzoeken(self.ws.tabs[self.tab]["sheetId"], kop))
+        if nieuw or ontbrekend or self.ws.layout(self.tab) != LAYOUT_VERSIE:
+            self.herindelen()
         return nieuw
+
+    def herindelen(self) -> None:
+        """Zet de kolommen in de vaste volgorde (kern, jouw actie, details) en maakt de opmaak opnieuw.
+        Gegevens verhuizen mee met hun kolom; eigen kolommen van de gebruiker komen achteraan."""
+        sid = self.ws.tabs[self.tab]["sheetId"]
+        kop, req = list(self.kop), []
+        for doel, naam in enumerate(NAMEN):
+            i = kop.index(naam)
+            if i != doel:
+                req.append({"moveDimension": {"source": {"sheetId": sid, "dimension": "COLUMNS", "startIndex": i, "endIndex": i + 1},
+                                              "destinationIndex": doel}})
+                kop.insert(doel, kop.pop(i))
+        oud = self.ws.opmaak_info(self.tab)
+        req += [{"deleteConditionalFormatRule": {"sheetId": sid, "index": 0}} for _ in range(oud["regels"])]
+        req += [{"deleteDimensionGroup": {"range": g["range"]}} for g in oud["groepen"]]
+        req.append({"clearBasicFilter": {"sheetId": sid}})
+        req += opmaak_verzoeken(sid, kop)
+        self.ws.g.sheets_batch_update(self.ws.id, req)
+        self.ws.zet_layout(self.tab, LAYOUT_VERSIE)
+        self.kop = kop
 
     def lees(self) -> None:
         if not self.ws.heeft(self.tab):

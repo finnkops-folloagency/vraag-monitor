@@ -26,8 +26,30 @@ class Werksheet:
 
     def _laad_meta(self) -> None:
         meta = self.g.sheets_meta(self.id)
+        self.locale = meta.get("properties", {}).get("locale", "nl_NL")
         self.tabs = {s["properties"]["title"]: s["properties"] for s in meta.get("sheets", [])}
         self.filters = {s["properties"]["title"]: s.get("basicFilter") for s in meta.get("sheets", [])}
+
+    def opmaak_info(self, tab: str) -> dict:
+        """Aantal voorwaardelijke opmaakregels en kolomgroepen op een tabblad."""
+        meta = self.g.sheets_opmaak(self.id)
+        for s in meta.get("sheets", []):
+            if s["properties"]["title"] == tab:
+                return {"regels": len(s.get("conditionalFormats", [])), "groepen": s.get("columnGroups", [])}
+        return {"regels": 0, "groepen": []}
+
+    def layout(self, tab: str) -> str:
+        sid = self.tabs.get(tab, {}).get("sheetId")
+        for m in self.g.metadata(self.id, f"vraagmonitor.layout.{sid}"):
+            return str(m.get("metadataValue", ""))
+        return ""
+
+    def zet_layout(self, tab: str, versie: str) -> None:
+        sleutel = f"vraagmonitor.layout.{self.tabs[tab]['sheetId']}"
+        self.g.sheets_batch_update(self.id, [
+            {"deleteDeveloperMetadata": {"dataFilter": {"developerMetadataLookup": {"metadataKey": sleutel}}}},
+            {"createDeveloperMetadata": {"developerMetadata": {"metadataKey": sleutel, "metadataValue": versie,
+                                                               "location": {"spreadsheet": True}, "visibility": "DOCUMENT"}}}])
 
     def heeft(self, tab: str) -> bool:
         return tab in self.tabs
