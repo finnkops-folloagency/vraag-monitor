@@ -12,13 +12,14 @@ from vraagmonitor.gsc import pad
 class Landing:
     sessies: int = 0
     omzet: float = 0.0
+    transacties: float = 0.0
 
 
 def per_landingspagina(google, property_id: str, start: date, eind: date) -> dict[str, Landing]:
     body = {
         "dateRanges": [{"startDate": str(start), "endDate": str(eind)}],
         "dimensions": [{"name": "landingPage"}],
-        "metrics": [{"name": "sessions"}, {"name": "purchaseRevenue"}],
+        "metrics": [{"name": "sessions"}, {"name": "purchaseRevenue"}, {"name": "transactions"}],
         "dimensionFilter": {"filter": {"fieldName": "sessionDefaultChannelGroup",
                                        "stringFilter": {"value": "Organic Search"}}},
         "limit": 100000,
@@ -29,4 +30,6 @@ def per_landingspagina(google, property_id: str, start: date, eind: date) -> dic
         m = out.setdefault(p, Landing())
         m.sessies += int(float(r["metricValues"][0]["value"] or 0))
         m.omzet += float(r["metricValues"][1]["value"] or 0)
+        if len(r["metricValues"]) > 2:
+            m.transacties += float(r["metricValues"][2]["value"] or 0)
     return out

@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from vraagmonitor.gsc import PERIODES
 from vraagmonitor.sheet import kolom
-from vraagmonitor.tabel import PCT, SIGNAAL_KLEUR, _bereik, _rgb
+from vraagmonitor.tabel import LAYOUT_VERSIE, PCT, SIGNAAL_KLEUR, _bereik, _rgb
 
 ALLE_CLUSTERS = "Alle clusters"
 KEUZE_PERIODE, KEUZE_CLUSTER = "B3", "C3"   # keuzelijsten bovenaan het actietabblad
 
-VERSIE = "10"
+# formules verwijzen naar kolomnummers: een nieuwe indeling van het hoofdtabblad bouwt dit tabblad ook opnieuw
+VERSIE = "11." + LAYOUT_VERSIE
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 

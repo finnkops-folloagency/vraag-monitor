@@ -283,8 +283,9 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
     else:
         status.ga4 = "Niet ingesteld"
 
-    def omzet_vraag(mt: Meting | None, wanneer: str) -> float:
-        """Omzet van elke rankende pagina, naar het aandeel van deze vraag in de organische kliks van die pagina."""
+    def omzet_vraag(mt: Meting | None, wanneer: str, veld: str = "omzet") -> float:
+        """Omzet (of transacties) van elke rankende pagina, naar het aandeel van deze vraag in de
+        organische kliks van die pagina. GA4 kent de zoekopdracht niet; dit is de beste verdeling."""
         if not mt or not ga:
             return 0.0
         tot = 0.0
@@ -292,7 +293,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
             alle = pagina_kliks[wanneer].get(p_, 0)
             land = ga[wanneer].get(p_)
             if kl and alle and land:
-                tot += land.omzet * min(1.0, kl / alle)
+                tot += getattr(land, veld) * min(1.0, kl / alle)
         return round(tot, 2)
 
     eind = laatste_dag(vandaag)
@@ -376,6 +377,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
                 o["Omzet top-URL Δ%"] = delta(ln.omzet if ln else 0, lj.omzet if lj else 0)
             on, ov = omzet_vraag(pn_, "nu"), omzet_vraag(vg, "vergelijk")
             o["Omzet vraag (geschat)"] = on
+            o["Transacties vraag (geschat)"] = round(omzet_vraag(pn_, "nu", "transacties"), 1)
             o["Omzet vraag Δ%"] = delta(on, ov)
 
         d = parse_datum(r.get("Actiedatum"))

@@ -40,6 +40,8 @@ KERN: list[Kolom] = [
     Kolom("Groei zichtbaarheid", False, 100, PCT, "Vertoningen in Google (Search Console telt AI Overviews en AI Mode mee), "
           "volgens de vergelijking die je kiest bovenaan het actietabblad. Zie kolom Vergelijking."),
     Kolom("Groei kliks", False, 90, PCT, "Kliks, volgens dezelfde vergelijking."),
+    Kolom("Omzet vraag (geschat)", False, 100, "€ #,##0", "GA4-omzet van alle pagina's waarmee je op deze vraag rankt, verdeeld naar het aandeel "
+          "van deze vraag in de organische kliks van elke pagina. Gekozen periode. Een schatting: GA4 weet niet via welke zoekopdracht iemand kwam."),
     Kolom("Positie", False, 70, "0.0", "Gemiddelde positie in Google in de gekozen periode."),
     Kolom("Rankende URL's", False, 330, "", "Pagina's waarmee je nu op deze vraag gevonden wordt, met hun aandeel."),
     Kolom("Doelpagina", True, 240, "", "Pad of URL van de pagina waar het antwoord hoort. Vul in: dan ziet de monitor of de juiste pagina rankt."),
@@ -81,8 +83,7 @@ DETAILS: list[Kolom] = [
     Kolom("Top-URL", False, 240, "", "Pagina met de meeste vertoningen voor deze vraag."),
     Kolom("Aantal URL's", False, 80, "0", ""),
     Kolom("Doelpagina rankt", False, 90, "", "Ja als de Top-URL de doelpagina is."),
-    Kolom("Omzet vraag (geschat)", False, 110, "€ #,##0", "GA4-omzet van alle pagina's waarmee je op deze vraag rankt, verdeeld naar het aandeel "
-          "van deze vraag in de organische kliks van elke pagina. Gekozen periode. Een schatting: GA4 weet niet via welke zoekopdracht iemand kwam."),
+    Kolom("Transacties vraag (geschat)", False, 110, "#,##0.0", "GA4-aankopen van alle rankende pagina's, op dezelfde manier verdeeld als de omzet."),
     Kolom("Omzet vraag Δ%", False, 100, PCT, "Geschatte omzet van de vraag t.o.v. de vergelijkperiode."),
     Kolom("Sessies top-URL", False, 110, "#,##0", "GA4, organisch, landingspagina = Top-URL, gekozen periode. Gedeeld met alle andere zoekwoorden op die pagina."),
     Kolom("Omzet top-URL", False, 110, "€ #,##0", "GA4, organische aankoopomzet van de hele Top-URL (alle zoekwoorden samen), gekozen periode."),
@@ -100,7 +101,7 @@ DETAILS: list[Kolom] = [
     Kolom("Bijgewerkt op", False, 100, "dd-mm-yyyy", "Laatste meting door de monitor."),
 ]
 KOLOMMEN: list[Kolom] = KERN + JOUW_ACTIE + DETAILS
-LAYOUT_VERSIE = "4"
+LAYOUT_VERSIE = "5"
 OBSOLEET = ["Groei 12m", "Groei 3m", "Sessies top-URL 28d", "Omzet top-URL 28d", "Omzet top-URL Δ% 12m"]  # kolommen van een eerdere versie die de monitor weghaalt
 RUIS = ["Geen data", "Weinig data", "Gepauzeerd", "Variant"]  # standaard weggefilterd
 NAMEN = [k.naam for k in KOLOMMEN]
