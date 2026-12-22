@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from vraagmonitor.config import META_SET, META_STATUS, SetConfig
-from vraagmonitor.ga4 import per_landingspagina
+from vraagmonitor.ga4 import is_checkout, per_landingspagina, producten_per_landingspagina, productpagina_per_product
 from vraagmonitor.google import GoogleError
 from vraagmonitor.content import ContentCheck
 from vraagmonitor.gsc import (PERIODES, STANDAARD_PERIODE, VENSTER, VERGELIJK_TEKST, Meting, Rapporten, laatste_dag,
@@ -268,7 +268,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
         schrijf_status(google, cfg, status)
         return status
 
-    ga, pagina_kliks = {}, {}
+    ga, pagina_kliks, producten, pdp = {}, {}, {}, {}
     if cfg.ga4_property:
         try:
             ga = {"nu": per_landingspagina(google, cfg.ga4_property, *pv["periode"]),
@@ -276,6 +276,18 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
             pagina_kliks = {"nu": rapporten.kliks_per_pagina(*pv["periode"]),
                             "vergelijk": rapporten.kliks_per_pagina(*pv["vergelijk"])}
             status.ga4 = "OK"
+            # wat kopen bezoekers die op een pagina landen, en waar staat dat product (90 dagen: genoeg aankopen)
+            p90 = (pv["periode"][1] - timedelta(days=89), pv["periode"][1])
+            try:
+                producten = producten_per_landingspagina(google, cfg.ga4_property, *p90)
+                pdp = productpagina_per_product(google, cfg.ga4_property, *p90)
+            except GoogleError:
+                pass  # geen e-commerce-items in GA4: dan alleen omzet per pagina
+            totaal = sum(x.omzet for x in ga["nu"].values())
+            kassa = sum(x.omzet for k, x in ga["nu"].items() if is_checkout(k))
+            if totaal and kassa / totaal >= 0.15:
+                status.melding = (f"Let op: {round(kassa / totaal * 100)}% van de organische omzet landt in GA4 op een checkout-pagina "
+                                  "(sessie breekt bij het afrekenen). Omzet per vraag valt daardoor te laag uit; laat de tracking nakijken.")
         except GoogleError as e:
             status.ga4 = ("Geen toegang: jouw account heeft geen toegang tot deze GA4-property"
                           if e.status in (401, 403) else f"Fout {e.status}")
@@ -337,11 +349,26 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
             content = check.punten(gecheckt, r.get("Vraag"), vandaag)
             if content is None:
                 gecheckt = ""
+        verkoop, verkoop_advies = "", ""
+        landing = doel if doel and doel in producten else top
+        if producten.get(landing) and bron_id == vid and ooit:
+            items = producten[landing]
+            tot = sum(items.values())
+            item, omz = max(items.items(), key=lambda x: x[1])
+            pp = pdp.get(item, "")
+            euro = f"€ {round(omz):,}".replace(",", ".")
+            verkoop = f"{item} ({euro}, {round(omz / tot * 100)}% van de productomzet via {landing})"
+            if pp and pp != landing and omz / tot >= 0.3 and omz >= 100:
+                verkoop += f" · productpagina {pp}"
+                verkoop_advies = (f"Wie via deze vraag op {landing} landt, koopt vooral {item} ({euro} in 90 dagen). "
+                                  f"Zet het antwoord ook als FAQ op {pp} en link vanuit het antwoord direct naar die productpagina.")
         vol = getal(r.get("Zoekvolume"))
         zoek = sorted((pn_.zoekopdrachten if pn_ else {}).items(), key=lambda x: -x[1])
         o: dict[str, object] = {
             "Signaal": signaal, "Toelichting": uitleg,
-            "Wat te doen": wat_te_doen(signaal, uitleg, top, doel, pn_.positie if pn_ else None, vol, ooit, content),
+            "Wat te doen": "\n".join(x for x in (wat_te_doen(signaal, uitleg, top, doel, pn_.positie if pn_ else None, vol, ooit, content),
+                                                  ("• " + verkoop_advies) if verkoop_advies else "") if x),
+            "Koopt vooral": verkoop,
             "Groei zichtbaarheid": delta(pn_.vertoningen if pn_ else 0, vg.vertoningen if vg else 0),
             "Groei kliks": delta(pn_.kliks if pn_ else 0, vg.kliks if vg else 0),
             "Impact": max(pn_.vertoningen if pn_ else 0, vg.vertoningen if vg else 0, vol or 0),

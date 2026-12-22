@@ -83,6 +83,8 @@ DETAILS: list[Kolom] = [
     Kolom("Top-URL", False, 240, "", "Pagina met de meeste vertoningen voor deze vraag."),
     Kolom("Aantal URL's", False, 80, "0", ""),
     Kolom("Doelpagina rankt", False, 90, "", "Ja als de Top-URL de doelpagina is."),
+    Kolom("Koopt vooral", False, 300, "", "GA4, 90 dagen, organisch: het product dat bezoekers het meest kopen nadat ze op de pagina van deze vraag landden, "
+          "ook als de aankoop op een andere pagina plaatsvond (bijvoorbeeld een blog die naar een product linkt), met de productpagina."),
     Kolom("Transacties vraag (geschat)", False, 110, "#,##0.0", "GA4-aankopen van alle rankende pagina's, op dezelfde manier verdeeld als de omzet."),
     Kolom("Omzet vraag Δ%", False, 100, PCT, "Geschatte omzet van de vraag t.o.v. de vergelijkperiode."),
     Kolom("Sessies top-URL", False, 110, "#,##0", "GA4, organisch, landingspagina = Top-URL, gekozen periode. Gedeeld met alle andere zoekwoorden op die pagina."),
@@ -101,7 +103,7 @@ DETAILS: list[Kolom] = [
     Kolom("Bijgewerkt op", False, 100, "dd-mm-yyyy", "Laatste meting door de monitor."),
 ]
 KOLOMMEN: list[Kolom] = KERN + JOUW_ACTIE + DETAILS
-LAYOUT_VERSIE = "5"
+LAYOUT_VERSIE = "6"
 OBSOLEET = ["Groei 12m", "Groei 3m", "Sessies top-URL 28d", "Omzet top-URL 28d", "Omzet top-URL Δ% 12m"]  # kolommen van een eerdere versie die de monitor weghaalt
 RUIS = ["Geen data", "Weinig data", "Gepauzeerd", "Variant"]  # standaard weggefilterd
 NAMEN = [k.naam for k in KOLOMMEN]

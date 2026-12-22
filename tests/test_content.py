@@ -60,3 +60,13 @@ def test_run_met_content_check_en_gekozen_vergelijking():
     draai_set(cfg(), g, VANDAAG, content_haal=haal)
     r = rij_dict(g, 2)
     assert r["Vergelijking"] == "Vorige maand t.o.v. de maand ervoor" and g.sheets["S"]["Vraag-monitor acties"][2][1] == r["Vergelijking"]
+
+
+def test_blog_die_verkoopt_via_productpagina():
+    g = FakeGoogle(gsc(), sheet(import_rijen=[["Welke hengel voor snoek?", "720", "PAA"]]), ga())
+    g.ga_items = [(date(2026, 11, 20), "/vishengels/", "Snoekhengel Pro", 900.0), (date(2026, 11, 20), "/vishengels/", "Lijn", 100.0)]
+    g.ga_views = [(date(2026, 11, 20), "/products/snoekhengel-pro", "Snoekhengel Pro", 50)]
+    draai_set(cfg(), g, VANDAAG)
+    r = rij_dict(g, 2)
+    assert r["Koopt vooral"].startswith("Snoekhengel Pro (€ 900, 90% van de productomzet via /vishengels/)")
+    assert "Zet het antwoord ook als FAQ op /products/snoekhengel-pro" in r["Wat te doen"]

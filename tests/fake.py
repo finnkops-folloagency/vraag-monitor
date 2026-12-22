@@ -48,9 +48,21 @@ class FakeGoogle:
         rows = [{"keys": list(k), "impressions": a[0], "clicks": a[1], "position": a[2] / a[0]} for k, a in agg.items()]
         return rows[body["startRow"]: body["startRow"] + body["rowLimit"]]
 
+    ga_items = []   # (datum, landingspagina, product, omzet)
+    ga_views = []   # (datum, pagina, product, bekeken)
+
     def ga4_report(self, pid, body):
         r = body["dateRanges"][0]
         s, e = date.fromisoformat(r["startDate"]), date.fromisoformat(r["endDate"])
+        dims = [d["name"] for d in body["dimensions"]]
+        if "itemName" in dims:
+            bron = self.ga_items if dims[0] == "landingPage" else self.ga_views
+            agg = {}
+            for d, p, item, v in bron:
+                if s <= d <= e:
+                    agg[(p, item)] = agg.get((p, item), 0) + v
+            return {"rows": [{"dimensionValues": [{"value": p}, {"value": i}], "metricValues": [{"value": str(v)}]}
+                             for (p, i), v in agg.items()]}
         agg = {}
         for d, lp, ses, omz in self.ga_rows:
             if s <= d <= e:
