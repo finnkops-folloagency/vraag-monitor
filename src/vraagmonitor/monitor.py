@@ -358,7 +358,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
             pp = pdp.get(item, "")
             euro = f"€ {round(omz):,}".replace(",", ".")
             verkoop = f"{item} ({euro}, {round(omz / tot * 100)}% van de productomzet via {landing})"
-            if pp and pp != landing and omz / tot >= 0.3 and omz >= 100:
+            if pp and pp != landing and landing != "/" and omz / tot >= 0.3 and omz >= 100:
                 verkoop += f" · productpagina {pp}"
                 verkoop_advies = (f"Wie via deze vraag op {landing} landt, koopt vooral {item} ({euro} in 90 dagen). "
                                   f"Zet het antwoord ook als FAQ op {pp} en link vanuit het antwoord direct naar die productpagina.")
