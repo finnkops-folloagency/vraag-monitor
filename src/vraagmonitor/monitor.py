@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from vraagmonitor.config import META_SET, META_STATUS, SetConfig
-from vraagmonitor.ga4 import is_checkout, per_landingspagina, producten_per_landingspagina, productpagina_per_product
+from vraagmonitor.ga4 import herschrijf, is_checkout, kies_koppeling, norm, per_landingspagina, producten_per_landingspagina, productpagina_per_product
 from vraagmonitor.google import GoogleError
 from vraagmonitor.content import ContentCheck
 from vraagmonitor.gsc import (PERIODES, STANDAARD_PERIODE, VENSTER, VERGELIJK_TEKST, Meting, Rapporten, laatste_dag,
@@ -270,6 +270,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
 
     ga, pagina_kliks, producten, pdp = {}, {}, {}, {}
     waarschuwing = ""
+    sl = norm  # hoe een pagina uit Search Console en GA4 dezelfde sleutel krijgt
     if cfg.ga4_property:
         try:
             ga = {"nu": per_landingspagina(google, cfg.ga4_property, *pv["periode"]),
@@ -284,6 +285,10 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
                 pdp = productpagina_per_product(google, cfg.ga4_property, *p90)
             except GoogleError:
                 pass  # geen e-commerce-items in GA4: dan alleen omzet per pagina
+            sl, _ = kies_koppeling(pagina_kliks["nu"].keys(), {k: v.omzet for k, v in ga["nu"].items()})
+            ga = {w: herschrijf(d, sl) for w, d in ga.items()}
+            pagina_kliks = {w: herschrijf(d, sl) for w, d in pagina_kliks.items()}
+            producten = herschrijf(producten, sl)
             totaal = sum(x.omzet for x in ga["nu"].values())
             kassa = sum(x.omzet for k, x in ga["nu"].items() if is_checkout(k))
             if totaal and kassa / totaal >= 0.15:
@@ -302,7 +307,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
         if not mt or not ga:
             return 0.0
         tot = 0.0
-        for p_, kl in mt.pagina_kliks.items():
+        for p_, kl in herschrijf(mt.pagina_kliks, sl).items():
             alle = pagina_kliks[wanneer].get(p_, 0)
             land = ga[wanneer].get(p_)
             if kl and alle and land:
@@ -351,15 +356,15 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
             if content is None:
                 gecheckt = ""
         verkoop, verkoop_advies = "", ""
-        landing = doel if doel and doel in producten else top
-        if producten.get(landing) and bron_id == vid and ooit:
-            items = producten[landing]
+        landing = doel if doel and sl(doel) in producten else top
+        if landing and producten.get(sl(landing)) and bron_id == vid and ooit:
+            items = producten[sl(landing)]
             tot = sum(items.values())
             item, omz = max(items.items(), key=lambda x: x[1])
             pp = pdp.get(item, "")
             euro = f"€ {round(omz):,}".replace(",", ".")
             verkoop = f"{item} ({euro}, {round(omz / tot * 100)}% van de productomzet via {landing})"
-            if pp and pp != landing and landing != "/" and omz / tot >= 0.3 and omz >= 100:
+            if pp and sl(pp) != sl(landing) and sl(landing) != "/" and omz / tot >= 0.3 and omz >= 100:
                 verkoop += f" · productpagina {pp}"
                 verkoop_advies = (f"Wie via deze vraag op {landing} landt, koopt vooral {item} ({euro} in 90 dagen). "
                                   f"Zet het antwoord ook als FAQ op {pp} en link vanuit het antwoord direct naar die productpagina.")
@@ -399,7 +404,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
         o["Positie per maand"] = "; ".join(_nl(_pos(x)) if x and x.positie else "" for x in reeks)
         if ga:
             if top:
-                ln, lj = ga["nu"].get(top), ga["vergelijk"].get(top)
+                ln, lj = ga["nu"].get(sl(top)), ga["vergelijk"].get(sl(top))
                 o["Sessies top-URL"] = ln.sessies if ln else 0
                 o["Omzet top-URL"] = round(ln.omzet, 2) if ln else 0
                 o["Omzet top-URL Δ%"] = delta(ln.omzet if ln else 0, lj.omzet if lj else 0)

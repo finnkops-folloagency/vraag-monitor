@@ -80,3 +80,17 @@ def test_trackingwaarschuwing_in_actietabblad():
     g.ga_rows = ga()
     draai_set(cfg(), g, VANDAAG)
     assert g.sheets["S"]["Vraag-monitor acties"][5][0] == ""
+
+
+def test_omzet_koppelt_ook_als_ga4_de_taalmap_weglaat():
+    from tests.test_monitor import SITE
+    from vraagmonitor.ga4 import kies_koppeling, zonder_taal
+    assert zonder_taal("/nl-be/Shampoo/") == "/shampoo" and zonder_taal("/nl") == "/"
+    fn, naam = kies_koppeling(["/nl/shampoo/", "/fr/shampoo/"], {"/shampoo": 100.0, "/": 50.0})
+    assert naam == "zonder taalmap"
+    rijen = [(date(2026, 12, 1), "welke shampoo voor krullen", SITE + "/nl/shampoo/", 500, 30, 3.0),
+             (date(2026, 12, 1), "keune shampoo", SITE + "/fr/shampoo/", 500, 30, 2.0)]
+    g = FakeGoogle(rijen, sheet(import_rijen=[["Welke shampoo voor krullen?", "", ""]]),
+                   [(date(2026, 12, 1), "/shampoo", 50, 1000.0)])
+    draai_set(cfg(), g, VANDAAG)
+    assert rij_dict(g, 2)["Omzet vraag (geschat)"] == 500.0     # helft van de kliks op /shampoo (alle talen)

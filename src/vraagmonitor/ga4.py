@@ -72,3 +72,46 @@ def productpagina_per_product(google, property_id: str, start: date, eind: date)
 
 def is_checkout(p: str) -> bool:
     return any(w in p.lower() for w in ("checkout", "/cart", "winkelwagen", "thank-you", "bedankt", "(not set)"))
+
+
+# Pagina's uit Search Console en GA4 aan elkaar koppelen ------------------------------------------
+# Search Console geeft altijd de volledige URL. GA4 schrijft het pad soms anders: zonder slash aan het
+# eind, in kleine letters, of (bij headless shops en meertalige sites) zonder de taalmap (/nl/, /nl-be/).
+# De monitor kiest per set de koppeling die de meeste GA4-omzet aan Search Console-pagina's koppelt.
+import re as _re
+
+_TAALMAP = _re.compile(r"^/[a-z]{2}(-[a-z]{2})?(?=/|$)", _re.I)
+
+
+def norm(p: str) -> str:
+    return (p or "/").lower().rstrip("/") or "/"
+
+
+def zonder_taal(p: str) -> str:
+    return norm(_TAALMAP.sub("", p or "/") or "/")
+
+
+def kies_koppeling(gsc_paden, ga_omzet: dict[str, float]):
+    """Geeft (functie, naam). Zonder taalmap alleen als dat duidelijk meer omzet koppelt."""
+    def dekking(fn) -> float:
+        bekend = {fn(p) for p in gsc_paden}
+        return sum(v for k, v in ga_omzet.items() if fn(k) in bekend)
+    a, b = dekking(norm), dekking(zonder_taal)
+    return (zonder_taal, "zonder taalmap") if b > a * 1.2 and b > 0 else (norm, "pad")
+
+
+def herschrijf(d: dict, fn) -> dict:
+    """Sleutels omzetten met fn en samenvoegen (Landing, getallen of {product: omzet})."""
+    out: dict = {}
+    for k, v in d.items():
+        n = fn(k)
+        if isinstance(v, Landing):
+            m = out.setdefault(n, Landing())
+            m.sessies += v.sessies; m.omzet += v.omzet; m.transacties += v.transacties
+        elif isinstance(v, dict):
+            m = out.setdefault(n, {})
+            for i, x in v.items():
+                m[i] = m.get(i, 0.0) + x
+        else:
+            out[n] = out.get(n, 0) + v
+    return out
