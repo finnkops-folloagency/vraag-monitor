@@ -137,6 +137,9 @@ def opmaak_verzoeken(sid: int, kop: list[str]) -> list[dict]:
     per_naam = {k.naam: k for k in KOLOMMEN}
     req: list[dict] = [{"updateSheetProperties": {"properties": {"sheetId": sid, "gridProperties": {
         "frozenRowCount": 1, "frozenColumnCount": 2}}, "fields": "gridProperties.frozenRowCount,gridProperties.frozenColumnCount"}}]
+    # alles eerst zichtbaar: een kolom die uit de ingeklapte detailgroep naar voren verhuist, blijft anders verborgen
+    req.append({"updateDimensionProperties": {"range": {"sheetId": sid, "dimension": "COLUMNS", "startIndex": 0, "endIndex": len(kop)},
+                "properties": {"hiddenByUser": False}, "fields": "hiddenByUser"}})
     for i, naam in enumerate(kop):
         k = per_naam.get(naam)
         if not k:
