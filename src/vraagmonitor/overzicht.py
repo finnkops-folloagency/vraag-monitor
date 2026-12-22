@@ -14,8 +14,15 @@ from vraagmonitor.tabel import LAYOUT_VERSIE, PCT, SIGNAAL_KLEUR, _bereik, _rgb
 ALLE_CLUSTERS = "Alle clusters"
 KEUZE_PERIODE, KEUZE_CLUSTER = "B3", "C3"   # keuzelijsten bovenaan het actietabblad
 
-# formules verwijzen naar kolomnummers: een nieuwe indeling van het hoofdtabblad bouwt dit tabblad ook opnieuw
-VERSIE = "11." + LAYOUT_VERSIE
+# Automatische versie: verandert deze code of de indeling van het hoofdtabblad (de formules verwijzen naar
+# kolomnummers), dan bouwt elke sheet dit tabblad bij de eerstvolgende run opnieuw op. Keuzes en maandhistorie blijven.
+def _versie() -> str:
+    import hashlib
+    with open(__file__, encoding="utf-8") as f:
+        return hashlib.sha1((f.read() + LAYOUT_VERSIE).encode()).hexdigest()[:10]
+
+
+VERSIE = _versie()
 PUNTKOMMA_TALEN = {"nl", "de", "fr", "es", "it", "pt", "da", "sv", "nb", "no", "fi", "pl", "cs", "ru", "tr", "id", "ro", "hu"}
 ACTIE = "^(Daler|Kannibalisatie|Doelpagina rankt niet)$"
 

@@ -45,8 +45,26 @@ class Werksheet:
             return str(m.get("metadataValue", ""))
         return ""
 
-    def zet_layout(self, tab: str, versie: str) -> None:
+    def monitor_kolommen(self, tab: str) -> list[str]:
+        """De grijze kolommen die de monitor bij de vorige indeling vulde."""
+        import json
+        sid = self.tabs.get(tab, {}).get("sheetId")
+        for m in self.g.metadata(self.id, f"vraagmonitor.kolommen.{sid}"):
+            try:
+                return list(json.loads(m.get("metadataValue", "[]")))
+            except ValueError:
+                return []
+        return []
+
+    def zet_layout(self, tab: str, versie: str, kolommen: list[str] | None = None) -> None:
+        import json
         sleutel = f"vraagmonitor.layout.{self.tabs[tab]['sheetId']}"
+        if kolommen is not None:
+            k2 = f"vraagmonitor.kolommen.{self.tabs[tab]['sheetId']}"
+            self.g.sheets_batch_update(self.id, [
+                {"deleteDeveloperMetadata": {"dataFilter": {"developerMetadataLookup": {"metadataKey": k2}}}},
+                {"createDeveloperMetadata": {"developerMetadata": {"metadataKey": k2, "metadataValue": json.dumps(kolommen, ensure_ascii=False),
+                                                                   "location": {"spreadsheet": True}, "visibility": "DOCUMENT"}}}])
         self.g.sheets_batch_update(self.id, [
             {"deleteDeveloperMetadata": {"dataFilter": {"developerMetadataLookup": {"metadataKey": sleutel}}}},
             {"createDeveloperMetadata": {"developerMetadata": {"metadataKey": sleutel, "metadataValue": versie,

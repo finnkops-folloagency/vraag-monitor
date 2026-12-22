@@ -103,7 +103,6 @@ DETAILS: list[Kolom] = [
     Kolom("Bijgewerkt op", False, 100, "dd-mm-yyyy", "Laatste meting door de monitor."),
 ]
 KOLOMMEN: list[Kolom] = KERN + JOUW_ACTIE + DETAILS
-LAYOUT_VERSIE = "6"
 OBSOLEET = ["Groei 12m", "Groei 3m", "Sessies top-URL 28d", "Omzet top-URL 28d", "Omzet top-URL Δ% 12m"]  # kolommen van een eerdere versie die de monitor weghaalt
 RUIS = ["Geen data", "Weinig data", "Gepauzeerd", "Variant"]  # standaard weggefilterd
 NAMEN = [k.naam for k in KOLOMMEN]
@@ -254,7 +253,10 @@ class Tabel:
         oud = self.ws.opmaak_info(self.tab)
         req += [{"deleteConditionalFormatRule": {"sheetId": sid, "index": 0}} for _ in range(oud["regels"])]
         req += [{"deleteDimensionGroup": {"range": g["range"]}} for g in oud["groepen"]]
-        for naam in OBSOLEET:
+        # kolommen die de monitor vroeger vulde maar niet meer kent, verdwijnen. Eigen kolommen van de
+        # consultant en paarse invoerkolommen blijven altijd staan (achteraan), zodat er niets verloren gaat.
+        weg = [n for n in set(OBSOLEET) | set(self.ws.monitor_kolommen(self.tab)) if n not in NAMEN]
+        for naam in weg:
             if naam in kop:
                 i = kop.index(naam)
                 req.append({"deleteDimension": {"range": {"sheetId": sid, "dimension": "COLUMNS", "startIndex": i, "endIndex": i + 1}}})
@@ -267,7 +269,7 @@ class Tabel:
                 kop.insert(doel, kop.pop(i))
         req += opmaak_verzoeken(sid, kop)
         self.ws.g.sheets_batch_update(self.ws.id, req)
-        self.ws.zet_layout(self.tab, LAYOUT_VERSIE)
+        self.ws.zet_layout(self.tab, LAYOUT_VERSIE, [k.naam for k in KOLOMMEN if not k.invoer])
         self.kop = kop
 
     def lees(self) -> None:
@@ -338,3 +340,17 @@ class Tabel:
 
 def vandaag_serieel(d: date) -> int:
     return (d - date(1899, 12, 30)).days
+
+
+# De indeling krijgt automatisch een nieuwe versie zodra de kolommen of de opmaakcode veranderen.
+# Elke sheet ziet dat bij de eerstvolgende run en wordt dan volledig omgezet: kolommen erbij, eraf,
+# op volgorde en opnieuw opgemaakt. Er hoeft nergens handmatig een versienummer opgehoogd te worden.
+def _versie() -> str:
+    import hashlib
+    import inspect
+    bron = repr([(k.naam, k.invoer, k.breedte, k.formaat, k.uitleg) for k in KOLOMMEN]) + repr(SIGNAAL_KLEUR) \
+        + inspect.getsource(opmaak_verzoeken) + inspect.getsource(Tabel.herindelen)
+    return hashlib.sha1(bron.encode()).hexdigest()[:10]
+
+
+LAYOUT_VERSIE = _versie()

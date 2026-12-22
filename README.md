@@ -70,6 +70,10 @@ GOOGLE_SERVICE_ACCOUNT_JSON="$(cat sleutel.json)" vraagmonitor sets
 GOOGLE_SERVICE_ACCOUNT_JSON="$(cat sleutel.json)" vraagmonitor run <set-id> --droog
 ```
 
+## Wijzigingen doorvoeren
+
+Elke run gebruikt de nieuwste code uit `main`. Verandert de indeling (kolommen in `tabel.py`, opmaak, of de code van het actietabblad), dan krijgt die automatisch een nieuwe versie. Elke sheet wordt dan bij de eerstvolgende run volledig omgezet: nieuwe kolommen erbij, kolommen die de monitor niet meer vult eraf, alles op volgorde en opnieuw opgemaakt, en het actietabblad opnieuw opgebouwd. Paarse invoer en eigen kolommen van de consultant blijven staan, net als de gekozen vergelijking, het cluster en de maandhistorie. Een versienummer ophogen is niet nodig.
+
 ## Kosten
 
 Search Console-, Sheets- en GA4-API: gratis binnen de quota. Cloud Run: gratis binnen het gratis gebruik. Secret Manager: circa € 0,06 per consultant per maand. GitHub Actions: gratis voor een public repo.

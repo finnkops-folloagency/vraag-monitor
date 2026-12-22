@@ -214,3 +214,22 @@ def test_zoekopdracht_telt_maar_bij_een_vraag():
     for q in ("goede bellyboat", "goede belly boat", "bellyboat duur", "bellyboat", "belly boat", "bellyboat kopen"):
         assert len(m.ids(q)) <= 1, q
     assert m.ids("bellyboat") == ["D"] and m.ids("bellyboat kopen") == [] and m.ids("bellyboat duur") == ["B"]
+
+
+def test_codewijziging_wordt_bij_volgende_run_overal_doorgevoerd():
+    """Een kolom die de monitor niet meer vult verdwijnt; een nieuwe kolom komt op zijn plek; eigen kolommen blijven."""
+    import json as _json
+    g = FakeGoogle(gsc(), sheet(import_rijen=[["Welke hengel voor snoek?", "", ""]]), ga())
+    draai_set(cfg(), g, VANDAAG)
+    grid = g.sheets["S"]["Vraag-monitor"]
+    for rij, extra in zip(grid, [["Oude monitorkolom", "Eigen notitie"], ["x", "mijn tekst"]]):
+        rij.extend(extra)
+    sid = list(g.sheets["S"]).index("Vraag-monitor")
+    g.meta["S"] = [m for m in g.meta["S"] if not m["metadataKey"].startswith(f"vraagmonitor.kolommen.{sid}")
+                   and not m["metadataKey"].startswith(f"vraagmonitor.layout.{sid}")]
+    g.meta["S"] += [{"metadataKey": f"vraagmonitor.kolommen.{sid}", "metadataValue": _json.dumps(["Oude monitorkolom"])},
+                    {"metadataKey": f"vraagmonitor.layout.{sid}", "metadataValue": "oud"}]
+    draai_set(cfg(), g, VANDAAG)
+    kop = g.sheets["S"]["Vraag-monitor"][0]
+    assert "Oude monitorkolom" not in kop and kop[-1] == "Eigen notitie" and kop[:len(NAMEN)] == list(NAMEN)
+    assert rij_dict(g, 2)["Eigen notitie"] == "mijn tekst"
