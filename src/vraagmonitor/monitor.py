@@ -269,6 +269,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
         return status
 
     ga, pagina_kliks, producten, pdp = {}, {}, {}, {}
+    waarschuwing = ""
     if cfg.ga4_property:
         try:
             ga = {"nu": per_landingspagina(google, cfg.ga4_property, *pv["periode"]),
@@ -286,8 +287,8 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
             totaal = sum(x.omzet for x in ga["nu"].values())
             kassa = sum(x.omzet for k, x in ga["nu"].items() if is_checkout(k))
             if totaal and kassa / totaal >= 0.15:
-                status.melding = (f"Let op: {round(kassa / totaal * 100)}% van de organische omzet landt in GA4 op een checkout-pagina "
-                                  "(sessie breekt bij het afrekenen). Omzet per vraag valt daardoor te laag uit; laat de tracking nakijken.")
+                status.melding = waarschuwing = (f"Let op: {round(kassa / totaal * 100)}% van de organische omzet landt in GA4 op een checkout-pagina "
+                                  "of zonder landingspagina: de sessie breekt bij het afrekenen. Omzet per vraag valt daardoor te laag uit; laat de tracking nakijken.")
         except GoogleError as e:
             status.ga4 = ("Geen toegang: jouw account heeft geen toegang tot deze GA4-property"
                           if e.status in (401, 403) else f"Fout {e.status}")
@@ -441,6 +442,7 @@ def draai_set(cfg: SetConfig, google, vandaag: date | None = None, content_haal=
     overzicht.schrijf_trend(ws, cfg.tab, trend)
     clusters = sorted({r.get("Cluster") for r in tabel.rijen if r.get("Cluster")})
     overzicht.zet_keuzes(ws, cfg.tab, periode, clusters, keuze_cluster)
+    overzicht.zet_waarschuwing(ws, cfg.tab, waarschuwing)
     status.content_gecheckt = len(check.cache) if check else 0
     status.api_calls = rapporten.api_calls
     if len(actiecache) >= MAX_ACTIEVENSTERS:

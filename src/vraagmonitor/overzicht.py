@@ -277,3 +277,19 @@ def zet_keuzes(ws, tab: str, periode: str, clusters: list[str], cluster: str = "
         "textFormat": {"bold": True, "foregroundColor": _rgb(DONKER)}, "horizontalAlignment": "RIGHT", "verticalAlignment": "MIDDLE"}},
         "fields": "userEnteredFormat(textFormat,horizontalAlignment,verticalAlignment)"}})
     ws.g.sheets_batch_update(ws.id, req)
+
+
+WAARSCHUWING = "A6"
+
+
+def zet_waarschuwing(ws, tab: str, tekst: str) -> None:
+    """Een opvallende regel onder de tellers als er iets mis is met de data (bijvoorbeeld tracking). Leeg = weg."""
+    doel = naam(tab)
+    if not ws.heeft(doel):
+        return
+    sid = ws.tabs[doel]["sheetId"]
+    ws.g.sheets_put(ws.id, f"'{doel}'!{WAARSCHUWING}", [["⚠ " + tekst if tekst else ""]])
+    fmt = ({"backgroundColor": _rgb("#FCE5CD"), "textFormat": {"bold": True, "foregroundColor": _rgb("#783F04")},
+            "wrapStrategy": "OVERFLOW_CELL"} if tekst else {})
+    ws.g.sheets_batch_update(ws.id, [{"repeatCell": {"range": _bereik(sid, 5, 6, 0, 7), "cell": {"userEnteredFormat": fmt},
+                                       "fields": "userEnteredFormat(backgroundColor,textFormat,wrapStrategy)"}}])

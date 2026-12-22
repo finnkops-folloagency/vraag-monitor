@@ -70,3 +70,13 @@ def test_blog_die_verkoopt_via_productpagina():
     r = rij_dict(g, 2)
     assert r["Koopt vooral"].startswith("Snoekhengel Pro (€ 900, 90% van de productomzet via /vishengels/)")
     assert "Zet het antwoord ook als FAQ op /products/snoekhengel-pro" in r["Wat te doen"]
+
+
+def test_trackingwaarschuwing_in_actietabblad():
+    g = FakeGoogle(gsc(), sheet(import_rijen=[["Welke hengel voor snoek?", "720", "PAA"]]),
+                   ga() + [(date(2026, 12, 1), "/checkouts/abc/thank-you", 5, 2000.0)])
+    draai_set(cfg(), g, VANDAAG)
+    assert g.sheets["S"]["Vraag-monitor acties"][5][0].startswith("⚠ Let op: 62% van de organische omzet")
+    g.ga_rows = ga()
+    draai_set(cfg(), g, VANDAAG)
+    assert g.sheets["S"]["Vraag-monitor acties"][5][0] == ""
